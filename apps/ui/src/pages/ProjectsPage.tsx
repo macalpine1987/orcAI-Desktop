@@ -104,9 +104,19 @@ export function ProjectsPage() {
               ) : null}
 
               {error ? (
-                <p className="ps-hint-bar is-err whitespace-pre-wrap font-mono text-xs" role="alert">
-                  {error}
-                </p>
+                <div
+                  className="ps-hint-bar is-err flex items-start gap-2 whitespace-pre-wrap font-mono text-xs"
+                  role="alert"
+                >
+                  <p className="min-w-0 flex-1">{error}</p>
+                  <button
+                    type="button"
+                    className="ps-btn ps-btn-sm flex-shrink-0"
+                    onClick={() => setError(null)}
+                  >
+                    {t("projects.studio.importQueue.dismiss")}
+                  </button>
+                </div>
               ) : null}
 
               {!sidecarOnline && !detail ? (

@@ -59,6 +59,7 @@ type Options = {
   trackJobInLab: (job: JobRecord) => void;
   notifySaved: (message: string) => void;
   notifyHeaderError: (message: string) => void;
+  dismissHeaderError: () => void;
 };
 
 function emptyAnnResult(projectId: string): ImportAnnotationsResult {
@@ -98,6 +99,7 @@ export function useProjectRecordingActions({
   trackJobInLab,
   notifySaved,
   notifyHeaderError,
+  dismissHeaderError,
 }: Options) {
   const [importQueue, setImportQueue] = useState<ProjectImportQueueState | null>(
     null,
@@ -106,23 +108,39 @@ export function useProjectRecordingActions({
 
   const dismissImportQueue = useCallback(() => {
     setImportQueue(null);
-  }, []);
+    // Close the import error the same way WAV dismiss does (banner + header chip).
+    setError(null);
+    dismissHeaderError();
+  }, [dismissHeaderError, setError]);
 
   const cancelImportQueue = useCallback(() => {
     cancelImportRef.current = true;
     setImportQueue((prev) => (prev ? { ...prev, cancelling: true } : prev));
   }, []);
 
+  /**
+   * Import failures → dismissible header chip (same path as WAV duplicates /
+   * wrong-format notices). Never leave a sticky undismissable page banner.
+   */
+  const reportImportFailure = useCallback(
+    (message: string) => {
+      const text = message.trim();
+      if (!text) return;
+      notifyHeaderError(text);
+      setError(null);
+    },
+    [notifyHeaderError, setError],
+  );
+
   const importWavPaths = async (paths: string[]) => {
     if (!detail || !canModify) return;
     const { paths: wavs, notice } = await prepareWavImportDropPaths(paths, t);
     if (notice) {
-      notifyHeaderError(notice);
-      setError(notice);
+      reportImportFailure(notice);
     }
     if (wavs.length === 0) return;
     if (!beginBusy()) return;
-    if (!notice) setError(null);
+    setError(null);
     cancelImportRef.current = false;
     setImportQueue({
       kind: "wav",
@@ -153,7 +171,7 @@ export function useProjectRecordingActions({
       const failedRows = result.failed ?? [];
       if (failedRows.length) {
         const partial = formatPartialImportError(failedRows, t);
-        setError(notice ? `${notice}\n${partial}` : partial);
+        reportImportFailure(notice ? `${notice}\n${partial}` : partial);
         setImportQueue((prev) => {
           if (!prev || prev.kind !== "wav") return prev;
           let items = prev.items;
@@ -197,7 +215,8 @@ export function useProjectRecordingActions({
         markStaleNotice: true,
       });
     } catch (err) {
-      setError(formatProjectError(err, t));
+      const msg = formatProjectError(err, t);
+      reportImportFailure(msg);
       setImportQueue((prev) =>
         prev
           ? {
@@ -208,7 +227,7 @@ export function useProjectRecordingActions({
                   ? {
                       ...it,
                       status: "error" as const,
-                      error: formatProjectError(err, t),
+                      error: msg,
                     }
                   : it,
               ),
@@ -235,18 +254,16 @@ export function useProjectRecordingActions({
       t,
     );
     if (txts.length === 0) {
-      const message =
-        notice ?? t("projects.studio.annotations.noneImportable");
-      notifyHeaderError(message);
-      setError(message);
+      reportImportFailure(
+        notice ?? t("projects.studio.annotations.noneImportable"),
+      );
       return;
     }
     if (notice) {
-      notifyHeaderError(notice);
-      setError(notice);
+      reportImportFailure(notice);
     }
     if (!beginBusy()) return;
-    if (!notice) setError(null);
+    setError(null);
     cancelImportRef.current = false;
     setImportQueue({
       kind: "annotations",
@@ -330,11 +347,10 @@ export function useProjectRecordingActions({
       }
 
       const wasCancelled = cancelImportRef.current;
+      // Mirror WAV catch: settle leftover queued/running so Dismiss always appears.
       setImportQueue((prev) => {
         if (!prev || prev.kind !== "annotations") return prev;
-        if (!wasCancelled && !prev.cancelling) {
-          return { ...prev, cancelling: false };
-        }
+        const cancelled = wasCancelled || prev.cancelling;
         return {
           ...prev,
           cancelling: false,
@@ -343,7 +359,7 @@ export function useProjectRecordingActions({
               ? {
                   ...it,
                   status: "error" as const,
-                  error: "cancelled",
+                  error: cancelled ? "cancelled" : (it.error ?? "failed"),
                 }
               : it,
           ),
@@ -352,7 +368,7 @@ export function useProjectRecordingActions({
 
       if (aggregate.failed.length) {
         const partial = formatPartialImportError(aggregate.failed, t);
-        setError(notice ? `${notice}\n${partial}` : partial);
+        reportImportFailure(notice ? `${notice}\n${partial}` : partial);
       }
       if (aggregate.imported_count > 0) {
         const importedNote = t("projects.studio.annotations.importResult", {
@@ -368,8 +384,14 @@ export function useProjectRecordingActions({
             : importedNote,
         );
       } else if (!aggregate.failed.length && !notice) {
-        setError(t("projects.studio.annotations.noneImported"));
+        reportImportFailure(t("projects.studio.annotations.noneImported"));
       }
+
+      // All-fail (e.g. every file a duplicate): same as WAV throw path — no post-sync.
+      if (aggregate.imported_count === 0 && aggregate.failed.length > 0) {
+        return;
+      }
+
       const project = await loadDetail(detail.id);
       await syncAfterChange({
         project,
@@ -378,7 +400,26 @@ export function useProjectRecordingActions({
       });
       await loadAnnotations(project.id);
     } catch (err) {
-      setError(formatProjectError(err, t));
+      const message = formatProjectError(err, t);
+      reportImportFailure(message);
+      // Mirror WAV catch so the queue becomes dismissible after a hard failure.
+      setImportQueue((prev) =>
+        prev
+          ? {
+              ...prev,
+              cancelling: false,
+              items: prev.items.map((it) =>
+                it.status === "queued" || it.status === "running"
+                  ? {
+                      ...it,
+                      status: "error" as const,
+                      error: message,
+                    }
+                  : it,
+              ),
+            }
+          : prev,
+      );
     } finally {
       endBusy();
       cancelImportRef.current = false;

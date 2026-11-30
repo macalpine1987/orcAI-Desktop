@@ -39,7 +39,7 @@ import { useSaveNotice } from "../ui/saveNotice";
 
 export function useProjectsPageModel() {
   const { t } = useTranslation();
-  const { notifySaved, notifyHeaderError } = useSaveNotice();
+  const { notifySaved, notifyHeaderError, dismissHeaderError } = useSaveNotice();
   const { engineReady, online: sidecarOnline } = useSidecarStatus();
   const trackJobInLab = useTrackJobInLab();
   const navigate = useNavigate();
@@ -317,6 +317,7 @@ export function useProjectsPageModel() {
     trackJobInLab,
     notifySaved,
     notifyHeaderError,
+    dismissHeaderError,
   });
 
   // ---------------------------------------------------------------- actions · navigation
