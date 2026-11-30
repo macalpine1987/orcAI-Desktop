@@ -34,6 +34,20 @@ export function recordingsMatchingImport(
   });
 }
 
+/** Map sidecar machine codes (e.g. ``duplicate``) to a user-facing sentence. */
+export function formatImportFailureReason(
+  error: string,
+  t?: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const code = error.trim();
+  if (code === "duplicate") {
+    return t
+      ? t("audioImport.duplicate")
+      : "a file with this name is already in the project";
+  }
+  return error;
+}
+
 export function formatPartialImportError(
   failed: ImportFailedRow[],
   t?: (key: string, options?: Record<string, unknown>) => string,
@@ -42,7 +56,7 @@ export function formatPartialImportError(
     ? t("projects.importPartialFailed")
     : IMPORT_PARTIAL_FAILED_EN;
   const lines = failed.map(
-    (f) => `${basename(f.path)}: ${f.error}`,
+    (f) => `${basename(f.path)}: ${formatImportFailureReason(f.error, t)}`,
   );
   return `${header}\n${lines.join("\n")}`;
 }
@@ -52,6 +66,7 @@ export async function runProjectAudioImportJob(
   paths: string[],
   options?: {
     onJobCreated?: (job: JobRecord) => void;
+    onJobUpdate?: (job: JobRecord) => void;
     shouldCancel?: () => boolean;
     timeoutMs?: number;
     t?: (key: string, options?: Record<string, unknown>) => string;
@@ -61,6 +76,7 @@ export async function runProjectAudioImportJob(
   options?.onJobCreated?.(job);
   const finished = await waitForJobTerminal(job.id, options?.shouldCancel, {
     timeoutMs: options?.timeoutMs ?? DEFAULT_IMPORT_JOB_TIMEOUT_MS,
+    onUpdate: options?.onJobUpdate,
   });
   if (finished.status === "cancelled") {
     const partial =

@@ -1,4 +1,11 @@
-import type { Dispatch, SetStateAction } from "react";
+import {
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import type { TFunction } from "i18next";
 import type { JobRecord } from "../api/jobs";
 import {
@@ -11,13 +18,17 @@ import {
   type ProjectRecordingTable,
 } from "../api/projects";
 import { formatPartialImportError, runProjectAudioImportJob } from "../lib/importProjectAudio";
-import { filterAnnotationPaths } from "../lib/annotationDrop";
-import { filterWavPaths } from "../lib/wavDrop";
-import {
-  formatAnnotationRejectedNotice,
-  formatWavRejectedNotice,
-} from "../lib/importFormatNotice";
 import { formatProjectError } from "../lib/projectErrors";
+import {
+  prepareAnnotationImportDropPaths,
+  prepareWavImportDropPaths,
+} from "../lib/prepareImportDropPaths";
+import {
+  applyImportAudioLogToItems,
+  buildImportQueueItems,
+  patchImportItem,
+  type ProjectImportQueueState,
+} from "../lib/projectImportQueue";
 import {
   recordingTableSyncModeAfterAdd,
   recordingTableSyncModeAfterDelete,
@@ -50,6 +61,21 @@ type Options = {
   notifyHeaderError: (message: string) => void;
 };
 
+function emptyAnnResult(projectId: string): ImportAnnotationsResult {
+  return {
+    project_id: projectId,
+    imported: [],
+    failed: [],
+    imported_count: 0,
+    paired_count: 0,
+    unpaired_imported_count: 0,
+    unpaired_count: 0,
+    unpaired: [],
+    annotations_dir: "",
+    added_calls: [],
+  };
+}
+
 export function useProjectRecordingActions({
   t,
   detail,
@@ -73,10 +99,23 @@ export function useProjectRecordingActions({
   notifySaved,
   notifyHeaderError,
 }: Options) {
+  const [importQueue, setImportQueue] = useState<ProjectImportQueueState | null>(
+    null,
+  );
+  const cancelImportRef = useRef(false);
+
+  const dismissImportQueue = useCallback(() => {
+    setImportQueue(null);
+  }, []);
+
+  const cancelImportQueue = useCallback(() => {
+    cancelImportRef.current = true;
+    setImportQueue((prev) => (prev ? { ...prev, cancelling: true } : prev));
+  }, []);
+
   const importWavPaths = async (paths: string[]) => {
     if (!detail || !canModify) return;
-    const notice = formatWavRejectedNotice(t, paths);
-    const wavs = filterWavPaths(paths);
+    const { paths: wavs, notice } = await prepareWavImportDropPaths(paths, t);
     if (notice) {
       notifyHeaderError(notice);
       setError(notice);
@@ -84,14 +123,72 @@ export function useProjectRecordingActions({
     if (wavs.length === 0) return;
     if (!beginBusy()) return;
     if (!notice) setError(null);
+    cancelImportRef.current = false;
+    setImportQueue({
+      kind: "wav",
+      items: buildImportQueueItems(wavs),
+      jobId: null,
+      cancelling: false,
+    });
     try {
       const result = await runProjectAudioImportJob(detail.id, wavs, {
-        onJobCreated: trackJobInLab,
+        onJobCreated: (job) => {
+          trackJobInLab(job);
+          setImportQueue((prev) =>
+            prev && prev.kind === "wav" ? { ...prev, jobId: job.id } : prev,
+          );
+        },
+        onJobUpdate: (job) => {
+          setImportQueue((prev) => {
+            if (!prev || prev.kind !== "wav") return prev;
+            return {
+              ...prev,
+              items: applyImportAudioLogToItems(prev.items, job.log),
+            };
+          });
+        },
+        shouldCancel: () => cancelImportRef.current,
         t,
       });
-      if (result.failed?.length) {
-        const partial = formatPartialImportError(result.failed, t);
+      const failedRows = result.failed ?? [];
+      if (failedRows.length) {
+        const partial = formatPartialImportError(failedRows, t);
         setError(notice ? `${notice}\n${partial}` : partial);
+        setImportQueue((prev) => {
+          if (!prev || prev.kind !== "wav") return prev;
+          let items = prev.items;
+          for (const fail of failedRows) {
+            items = patchImportItem(items, fail.path, {
+              status: "error",
+              error: fail.error,
+            });
+          }
+          const okNames = new Set(
+            (result.imported ?? []).map((row) => row.name.toLocaleLowerCase()),
+          );
+          items = items.map((it) => {
+            if (it.status === "error") return it;
+            if (okNames.has(it.name.toLocaleLowerCase())) {
+              return { ...it, status: "done" as const, error: undefined };
+            }
+            if (it.status === "queued" || it.status === "running") {
+              return { ...it, status: "done" as const };
+            }
+            return it;
+          });
+          return { ...prev, items, cancelling: false };
+        });
+      } else {
+        setImportQueue((prev) => {
+          if (!prev || prev.kind !== "wav") return prev;
+          return {
+            ...prev,
+            cancelling: false,
+            items: prev.items.map((it) =>
+              it.status === "error" ? it : { ...it, status: "done" as const },
+            ),
+          };
+        });
       }
       const project = await loadDetail(detail.id);
       await syncAfterChange({
@@ -101,8 +198,26 @@ export function useProjectRecordingActions({
       });
     } catch (err) {
       setError(formatProjectError(err, t));
+      setImportQueue((prev) =>
+        prev
+          ? {
+              ...prev,
+              cancelling: false,
+              items: prev.items.map((it) =>
+                it.status === "queued" || it.status === "running"
+                  ? {
+                      ...it,
+                      status: "error" as const,
+                      error: formatProjectError(err, t),
+                    }
+                  : it,
+              ),
+            }
+          : prev,
+      );
     } finally {
       endBusy();
+      cancelImportRef.current = false;
     }
   };
 
@@ -115,8 +230,10 @@ export function useProjectRecordingActions({
 
   const importAnnotationPaths = async (paths: string[]) => {
     if (!detail || !canModify) return;
-    const notice = formatAnnotationRejectedNotice(t, paths);
-    const txts = filterAnnotationPaths(paths);
+    const { paths: txts, notice } = await prepareAnnotationImportDropPaths(
+      paths,
+      t,
+    );
     if (txts.length === 0) {
       const message =
         notice ?? t("projects.studio.annotations.noneImportable");
@@ -130,40 +247,141 @@ export function useProjectRecordingActions({
     }
     if (!beginBusy()) return;
     if (!notice) setError(null);
+    cancelImportRef.current = false;
+    setImportQueue({
+      kind: "annotations",
+      items: buildImportQueueItems(txts),
+      jobId: null,
+      cancelling: false,
+    });
+
+    const aggregate = emptyAnnResult(detail.id);
+    const addedCalls = new Set<string>();
+
     try {
-      const result: ImportAnnotationsResult = await importProjectAnnotations(detail.id, txts);
-      if (result.failed?.length) {
-        const partial = formatPartialImportError(result.failed, t);
+      for (const path of txts) {
+        if (cancelImportRef.current) break;
+        setImportQueue((prev) => {
+          if (!prev || prev.kind !== "annotations") return prev;
+          return {
+            ...prev,
+            items: patchImportItem(prev.items, path, {
+              status: "running",
+              error: undefined,
+            }),
+          };
+        });
+        try {
+          const result = await importProjectAnnotations(detail.id, [path]);
+          aggregate.imported.push(...(result.imported ?? []));
+          aggregate.failed.push(...(result.failed ?? []));
+          aggregate.imported_count =
+            (aggregate.imported_count ?? 0) + (result.imported_count ?? 0);
+          aggregate.paired_count =
+            (aggregate.paired_count ?? 0) + (result.paired_count ?? 0);
+          aggregate.unpaired_imported_count =
+            (aggregate.unpaired_imported_count ?? 0) +
+            (result.unpaired_imported_count ?? 0);
+          aggregate.unpaired_count = result.unpaired_count ?? 0;
+          aggregate.unpaired = result.unpaired ?? [];
+          aggregate.annotations_dir =
+            result.annotations_dir || aggregate.annotations_dir;
+          for (const c of result.added_calls ?? []) addedCalls.add(c);
+
+          const row = result.imported?.[0];
+          const failedRow = result.failed?.[0];
+          if (failedRow) {
+            setImportQueue((prev) => {
+              if (!prev || prev.kind !== "annotations") return prev;
+              return {
+                ...prev,
+                items: patchImportItem(prev.items, path, {
+                  status: "error",
+                  error: failedRow.error,
+                }),
+              };
+            });
+          } else {
+            setImportQueue((prev) => {
+              if (!prev || prev.kind !== "annotations") return prev;
+              return {
+                ...prev,
+                items: patchImportItem(prev.items, path, {
+                  status: "done",
+                  paired: row ? row.paired === "1" : null,
+                }),
+              };
+            });
+          }
+        } catch (err) {
+          const msg = formatProjectError(err, t);
+          aggregate.failed.push({ path, error: msg });
+          setImportQueue((prev) => {
+            if (!prev || prev.kind !== "annotations") return prev;
+            return {
+              ...prev,
+              items: patchImportItem(prev.items, path, {
+                status: "error",
+                error: msg,
+              }),
+            };
+          });
+        }
+      }
+
+      const wasCancelled = cancelImportRef.current;
+      setImportQueue((prev) => {
+        if (!prev || prev.kind !== "annotations") return prev;
+        if (!wasCancelled && !prev.cancelling) {
+          return { ...prev, cancelling: false };
+        }
+        return {
+          ...prev,
+          cancelling: false,
+          items: prev.items.map((it) =>
+            it.status === "queued" || it.status === "running"
+              ? {
+                  ...it,
+                  status: "error" as const,
+                  error: "cancelled",
+                }
+              : it,
+          ),
+        };
+      });
+
+      if (aggregate.failed.length) {
+        const partial = formatPartialImportError(aggregate.failed, t);
         setError(notice ? `${notice}\n${partial}` : partial);
       }
-      if (result.imported_count > 0) {
+      if (aggregate.imported_count > 0) {
         const importedNote = t("projects.studio.annotations.importResult", {
-          imported: result.imported_count,
-          unpaired: result.unpaired_imported_count ?? result.unpaired_count,
+          imported: aggregate.imported_count,
+          unpaired: aggregate.unpaired_imported_count,
         });
-        const added = result.added_calls ?? [];
+        const labels = [...addedCalls];
         notifySaved(
-          added.length
+          labels.length
             ? `${importedNote} ${t("projects.studio.annotations.callsAdded", {
-                labels: added.join(", "),
+                labels: labels.join(", "),
               })}`
             : importedNote,
         );
-      } else if (!result.failed?.length && !notice) {
+      } else if (!aggregate.failed.length && !notice) {
         setError(t("projects.studio.annotations.noneImported"));
       }
       const project = await loadDetail(detail.id);
       await syncAfterChange({
         project,
         mode: recordingTableSyncModeAfterAdd(project),
-        wantSync: result.imported_count > 0,
+        wantSync: aggregate.imported_count > 0,
       });
-      // Always reload matrix after import — even when auto-sync refreshed other panes (BUG-04).
       await loadAnnotations(project.id);
     } catch (err) {
       setError(formatProjectError(err, t));
     } finally {
       endBusy();
+      cancelImportRef.current = false;
     }
   };
 
@@ -271,5 +489,11 @@ export function useProjectRecordingActions({
     onConfirmDeleteFiles,
     onChannelChange,
     toggleRow,
+    importQueue,
+    cancelImportQueue,
+    dismissImportQueue,
   };
 }
+
+export type { ProjectImportQueueState };
+export type CancelImportRef = MutableRefObject<boolean>;

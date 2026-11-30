@@ -17,6 +17,30 @@ export function formatWavRejectedNotice(
   return formatWavOnlyImportError(t, rejected);
 }
 
+/** Dropped folder(s) contained no ``.wav`` after a recursive scan. */
+export function formatFolderNoWavNotice(
+  t: Translate,
+  dirs: readonly string[],
+): string {
+  const names = namesOf(dirs);
+  if (names.length === 1) {
+    return t("audioImport.folderNoWavOne", { name: names[0] });
+  }
+  return t("audioImport.folderNoWavMany");
+}
+
+/** Dropped folder(s) contained no importable annotation ``.txt``. */
+export function formatFolderNoAnnotationsNotice(
+  t: Translate,
+  dirs: readonly string[],
+): string {
+  const names = namesOf(dirs);
+  if (names.length === 1) {
+    return t("audioImport.folderNoTxtOne", { name: names[0] });
+  }
+  return t("audioImport.folderNoTxtMany");
+}
+
 /**
  * Files that are not manual annotation `.txt`.
  * Prediction exports get their own sentence. Other types name the file.

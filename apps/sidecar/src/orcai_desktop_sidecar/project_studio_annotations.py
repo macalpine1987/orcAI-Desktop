@@ -41,16 +41,18 @@ from orcai_desktop_sidecar.project_studio_table import (
 )
 from orcai_desktop_sidecar.store import list_all_jobs
 
-def _unique_annotation_dest(dest_dir: Path, filename: str) -> Path:
-    base = Path(filename).name
-    stem = Path(base).stem
-    suffix = Path(base).suffix
-    n = 1
-    while True:
-        candidate = dest_dir / f"{stem}_{n}{suffix}"
-        if not candidate.exists():
-            return candidate
-        n += 1
+def _find_annotation_by_name(dest_dir: Path, filename: str) -> Path | None:
+    """Case-insensitive match for an existing annotation ``.txt``."""
+    want = Path(filename).name.casefold()
+    if not dest_dir.is_dir():
+        return None
+    try:
+        for child in dest_dir.iterdir():
+            if child.is_file() and child.name.casefold() == want:
+                return child
+    except OSError:
+        return None
+    return None
 
 
 def _wav_stems(project_dir: Path) -> set[str]:
@@ -139,7 +141,14 @@ def compute_data_health(
 
 
 def import_annotations(project_id: str, source_paths: list[str]) -> dict[str, Any]:
-    """Copy Audacity-style ``.txt`` labels into ``annotations/`` (overwrite by basename)."""
+    """Copy Audacity-style ``.txt`` labels into ``annotations/``.
+
+    Same basename already present → skipped as ``duplicate`` (no ``name_1.txt``;
+    that would break WAV pairing by stem). Machine code matches
+    ``project_recordings_io.DUPLICATE_IMPORT_ERROR``.
+    """
+    duplicate_error = "duplicate"
+
     project = _require_project(project_id)
     project_dir = Path(project["path"]).resolve()
     dest_dir = annotations_dir(project_dir)
@@ -149,6 +158,7 @@ def import_annotations(project_id: str, source_paths: list[str]) -> dict[str, An
     imported: list[dict[str, str]] = []
     failed: list[dict[str, str]] = []
     stems = _wav_stems(project_dir)
+    seen_batch: set[str] = set()
 
     for raw in ordered:
         src_path = Path(raw).expanduser()
@@ -163,15 +173,37 @@ def import_annotations(project_id: str, source_paths: list[str]) -> dict[str, An
         if not _is_manual_annotation_name(src_path.name):
             failed.append({"path": str(src_path), "error": "unsupported_type"})
             continue
+        name_key = src_path.name.casefold()
+        if name_key in seen_batch:
+            failed.append({"path": str(src_path), "error": duplicate_error})
+            continue
+        existing = _find_annotation_by_name(dest_dir, src_path.name)
+        if existing is not None:
+            try:
+                same = existing.resolve() == src_path
+            except OSError:
+                same = False
+            if same:
+                imported.append(
+                    {
+                        "source": str(src_path),
+                        "dest": str(existing),
+                        "name": existing.name,
+                        "paired": "1" if existing.stem in stems else "0",
+                    }
+                )
+                seen_batch.add(name_key)
+                continue
+            failed.append({"path": str(src_path), "error": duplicate_error})
+            continue
         dest = dest_dir / src_path.name
-        if dest.exists() and dest.resolve() != src_path:
-            dest = _unique_annotation_dest(dest_dir, src_path.name)
         try:
             # copy (not copy2): a fresh mtime marks the recording table stale.
             shutil.copy(src_path, dest)
         except OSError as exc:
             failed.append({"path": str(src_path), "error": str(exc)})
             continue
+        seen_batch.add(name_key)
         imported.append(
             {
                 "source": str(src_path),

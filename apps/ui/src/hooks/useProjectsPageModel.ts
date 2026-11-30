@@ -292,6 +292,9 @@ export function useProjectsPageModel() {
     onConfirmDeleteFiles,
     onChannelChange,
     toggleRow,
+    importQueue,
+    cancelImportQueue,
+    dismissImportQueue,
   } = useProjectRecordingActions({
     t,
     detail,
@@ -395,7 +398,8 @@ export function useProjectsPageModel() {
     wizardError, setWizardError, openWizard, cancelWizard, onWizardPickParent, onWizardNext,
     onWizardDisplayName, selectProject, onOpenFolder, onOpenExisting, onChangeFocus,
     onDeleteProject, onInit, importWavPaths, onAddWav, importAnnotationPaths, onAddAnnotations,
-    onDeleteAnnotations, onConfirmDeleteFiles, onChannelChange, toggleRow, onToggleAutoSyncCsv,
+    onDeleteAnnotations, onConfirmDeleteFiles, onChannelChange, toggleRow, importQueue,
+    cancelImportQueue, dismissImportQueue, onToggleAutoSyncCsv,
     openPredict, onPredict, trainWizardBlocked, onOpenTraining, onNextStep,
     onValidateParameters, onSaveParameters, onExportParameters, subtitle, tabCounts,
   };

@@ -55,4 +55,19 @@ describe("formatPartialImportError", () => {
     expect(msg).toContain("bad.wav");
     expect(msg).toContain("decode error");
   });
+
+  it("localizes duplicate machine code", () => {
+    const msg = formatPartialImportError(
+      [{ path: "/x/a.wav", error: "duplicate" }],
+      (key) =>
+        key === "audioImport.duplicate"
+          ? "файл с таким именем уже есть в проекте"
+          : key === "projects.importPartialFailed"
+            ? "Не удалось импортировать часть файлов:"
+            : key,
+    );
+    expect(msg).toContain("a.wav");
+    expect(msg).toContain("файл с таким именем уже есть в проекте");
+    expect(msg).not.toContain(": duplicate");
+  });
 });

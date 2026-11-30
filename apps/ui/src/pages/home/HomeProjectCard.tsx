@@ -142,18 +142,23 @@ export function HomeProjectCard({
     ? t("projects.studio.actions.needsEngine")
     : undefined;
 
-  /* Phase-align Monitor jewel + running step LED to the same wall-clock pulse. */
+  /*
+   * Phase-align Monitor jewel + running step LED once when the plan rail
+   * appears. Do NOT retie delay to wizardPlanSteps / poll ticks — changing
+   * ``animation-delay`` restarts both CSS pulses and looks like a stutter.
+   */
   useLayoutEffect(() => {
     const el = cardRef.current;
-    if (!el || !showWizardPlan) return;
-    const apply = () => {
-      el.style.setProperty(
-        "--home-wizard-pulse-delay",
-        `${-(Date.now() % HOME_WIZARD_PULSE_MS)}ms`,
-      );
-    };
-    apply();
-  }, [showWizardPlan, monitorLive, wizardPlanSteps]);
+    if (!el) return;
+    if (!showWizardPlan) {
+      el.style.removeProperty("--home-wizard-pulse-delay");
+      return;
+    }
+    el.style.setProperty(
+      "--home-wizard-pulse-delay",
+      `${-(Date.now() % HOME_WIZARD_PULSE_MS)}ms`,
+    );
+  }, [showWizardPlan]);
 
   const openMonitor = () => {
     if (!monitorAvailable) return;

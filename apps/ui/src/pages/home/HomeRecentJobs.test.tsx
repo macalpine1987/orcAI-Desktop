@@ -127,6 +127,41 @@ describe("HomeRecentJobs · D-01", () => {
     unmount();
   });
 
+  it("pending job shows em dash for Duration (same as Jobs page)", () => {
+    sidecarMock.online = true;
+    sidecarMock.engineReady = true;
+    saveWorkspace({ activeProjectId: "proj", projectDir: "/proj" });
+    const created = 1_725_280_000;
+    jobsMock.jobs = [
+      makeJob({
+        id: "train",
+        command: "train",
+        status: "running",
+        created_at: created,
+        updated_at: created + 10,
+      }),
+      makeJob({
+        id: "test",
+        command: "test",
+        status: "pending",
+        created_at: created,
+        updated_at: created,
+      }),
+    ];
+    const { container, unmount } = renderWithProviders(
+      <MemoryRouter>
+        <HomeRecentJobs />
+      </MemoryRouter>,
+    );
+    const rows = container.querySelectorAll("tbody tr");
+    expect(rows).toHaveLength(2);
+    const trainDuration = rows[0]?.querySelectorAll("td")[3]?.textContent?.trim();
+    const testDuration = rows[1]?.querySelectorAll("td")[3]?.textContent?.trim();
+    expect(trainDuration).not.toBe("—");
+    expect(testDuration).toBe("—");
+    unmount();
+  });
+
   it("running job has no finished timestamp; completed does", () => {
     sidecarMock.online = true;
     sidecarMock.engineReady = true;

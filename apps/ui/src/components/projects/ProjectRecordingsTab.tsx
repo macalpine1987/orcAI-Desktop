@@ -14,6 +14,7 @@ import {
   resampleNotes,
   type ProjectsPageMode,
 } from "../../lib/projectsStudio";
+import type { ProjectImportQueueState } from "../../lib/projectImportQueue";
 import {
   IconAudioLarge,
   IconCsvAutoSync,
@@ -21,6 +22,7 @@ import {
   IconPlus,
   IconRefresh,
 } from "./ProjectsIcons";
+import { ProjectImportQueuePanel } from "./ProjectImportQueuePanel";
 import { useWavDropZone } from "./useWavDropZone";
 
 type Props = {
@@ -36,6 +38,9 @@ type Props = {
   tableNeedsRefresh: boolean;
   /** Primary next-step action — soft-orange CTA hint. */
   guidedAction?: "sync_table" | "predict" | null;
+  importQueue?: ProjectImportQueueState | null;
+  onCancelImport?: () => void;
+  onDismissImport?: () => void;
   onToggleColumns: () => void;
   onToggleAutoSyncCsv: (enabled: boolean) => void;
   onToggleRow: (recording: string) => void;
@@ -79,6 +84,9 @@ export function ProjectRecordingsTab({
   autoSyncCsv,
   tableNeedsRefresh,
   guidedAction = null,
+  importQueue = null,
+  onCancelImport,
+  onDismissImport,
   onToggleColumns,
   onToggleAutoSyncCsv,
   onToggleRow,
@@ -104,6 +112,8 @@ export function ProjectRecordingsTab({
     enabled: dropEnabled,
     onDropPaths: onImportWavPaths,
   });
+  const wavQueue =
+    importQueue?.kind === "wav" ? importQueue : null;
 
   const refreshTitle = autoSyncCsv
     ? t("projects.studio.table.autoSyncCsvTip")
@@ -133,6 +143,13 @@ export function ProjectRecordingsTab({
   if (mode === "empty" || rows.length === 0) {
     return (
       <div className="space-y-3">
+        {wavQueue ? (
+          <ProjectImportQueuePanel
+            queue={wavQueue}
+            onCancel={onCancelImport}
+            onDismiss={onDismissImport}
+          />
+        ) : null}
         <div
           ref={zoneRef}
           className={clsx("ps-empty", dropActive && "is-drop-active")}
@@ -174,6 +191,13 @@ export function ProjectRecordingsTab({
       className={clsx("space-y-3 ps-recordings-drop", dropActive && "is-drop-active")}
       {...dropProps}
     >
+      {wavQueue ? (
+        <ProjectImportQueuePanel
+          queue={wavQueue}
+          onCancel={onCancelImport}
+          onDismiss={onDismissImport}
+        />
+      ) : null}
       {!table?.table_exists && !tableNeedsRefresh ? null : staleRows || tableNeedsRefresh ? (
         <p className="ps-hint-bar is-warn">{t("projects.studio.table.tableStale")}</p>
       ) : null}

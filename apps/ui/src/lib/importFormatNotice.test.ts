@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import i18n, { i18nReady } from "../i18n";
 import {
   formatAnnotationRejectedNotice,
+  formatFolderNoAnnotationsNotice,
+  formatFolderNoWavNotice,
   formatWavRejectedNotice,
 } from "./importFormatNotice";
 
@@ -47,5 +49,19 @@ describe("wrong-format import notices", () => {
     expect(mixed?.split("\n")).toHaveLength(2);
     expect(mixed).toContain("notes.pdf");
     expect(mixed).toContain("clip.txt");
+  });
+
+  it("names an empty folder for WAV and annotation drops", () => {
+    const ru = t("ru");
+    const en = t("en");
+    expect(formatFolderNoWavNotice(ru, ["/data/Trip A"])).toBe(
+      "В папке «Trip A» нет файлов WAV.",
+    );
+    expect(formatFolderNoWavNotice(en, ["/a", "/b"])).toBe(
+      "The selected folders contain no WAV files.",
+    );
+    expect(formatFolderNoAnnotationsNotice(ru, ["/labels"])).toBe(
+      "В папке «labels» нет файлов аннотаций .txt.",
+    );
   });
 });

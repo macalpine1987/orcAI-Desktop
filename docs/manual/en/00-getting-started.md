@@ -13,7 +13,7 @@ The computations are performed by the same orcAI that you use on the command lin
 
 ## System requirements and installation
 
-Application version: orcAI Desktop 1.0.4. The primary release targets macOS (Apple silicon); this build runs on Windows.
+Application version: orcAI Desktop 1.0.5. The primary release targets macOS (Apple silicon); this build runs on Windows.
 
 Computations run on the central processor (CPU) by default. You can switch to the graphics processor (GPU; Metal on macOS) in **Settings → Runtime**. There is no fixed minimum for memory (RAM). Training a model takes from a few hours to a day and requires tens of gigabytes of free disk space (see the “Training” chapter).
 

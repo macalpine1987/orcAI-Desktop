@@ -65,7 +65,8 @@ export function HomeWizardPlanRail({ steps, foot, className }: Props) {
       cancelled = true;
       window.cancelAnimationFrame(raf);
     };
-  }, [focusId, steps]);
+  /* Only when focus target changes — not on every poll (fresh steps[]). */
+  }, [focusId]);
 
   return (
     <div

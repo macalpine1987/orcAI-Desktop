@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
+import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router-dom";
+import i18n from "../../i18n";
 import { renderWithProviders } from "../../test/render";
+import { SaveNoticeProvider } from "../../ui/saveNotice";
 import { HomeProjectCard, shortHomeModelLabel } from "./HomeProjectCard";
 
 vi.mock("../../platform/shell", () => ({
@@ -199,6 +202,68 @@ describe("HomeProjectCard · B-01/B-02", () => {
       monitorBtn?.click();
     });
     expect(openOrFocusTrainMonitorWindow).toHaveBeenCalled();
+    unmount();
+  });
+
+  it("keeps pulse-delay stable across plan step poll updates", () => {
+    const stepsA: Array<{ id: string; status: "done" | "running" | "queued" }> =
+      [
+        { id: "create-tvt-data", status: "done" },
+        { id: "train", status: "running" },
+        { id: "test", status: "queued" },
+      ];
+    /* Fresh array identity, same statuses — mimics pipeline poll refresh. */
+    const stepsB = stepsA.map((s) => ({ ...s }));
+
+    const { container, root, unmount } = renderWithProviders(
+      <MemoryRouter>
+        <HomeProjectCard
+          projectName="Demo"
+          projectPath="/tmp/demo"
+          projectId="demo"
+          recordings={12}
+          annotations={9}
+          predicted={7}
+          activeModelLabel="orcai-isl-v1"
+          tableSyncStatus="current"
+          onChangeProject={vi.fn()}
+          wizardPlanSteps={stepsA}
+        />
+      </MemoryRouter>,
+    );
+    const card = container.querySelector(
+      ".home-project-card",
+    ) as HTMLElement | null;
+    expect(card).toBeTruthy();
+    const delayBefore = card!.style.getPropertyValue("--home-wizard-pulse-delay");
+    expect(delayBefore).toMatch(/^-?\d+(\.\d+)?ms$/);
+
+    act(() => {
+      root.render(
+        <I18nextProvider i18n={i18n}>
+          <SaveNoticeProvider>
+            <MemoryRouter>
+              <HomeProjectCard
+                projectName="Demo"
+                projectPath="/tmp/demo"
+                projectId="demo"
+                recordings={12}
+                annotations={9}
+                predicted={7}
+                activeModelLabel="orcai-isl-v1"
+                tableSyncStatus="current"
+                onChangeProject={vi.fn()}
+                wizardPlanSteps={stepsB}
+              />
+            </MemoryRouter>
+          </SaveNoticeProvider>
+        </I18nextProvider>,
+      );
+    });
+
+    expect(card!.style.getPropertyValue("--home-wizard-pulse-delay")).toBe(
+      delayBefore,
+    );
     unmount();
   });
 });

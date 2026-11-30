@@ -93,8 +93,8 @@ from orcai_desktop_sidecar.project_paths import (
     write_manifest,
 )
 from orcai_desktop_sidecar.project_recordings_io import (
+    DUPLICATE_IMPORT_ERROR,
     _touch_project,
-    _unique_destination,
     delete_recordings,
     import_audio_path,
     import_recordings,
@@ -198,7 +198,7 @@ __all__ = [
     "_recording_table_sync_status",
     "_rel_is_hidden",
     "_touch_project",
-    "_unique_destination",
+    "DUPLICATE_IMPORT_ERROR",
     "_unique_register_display_name",
     "_validate_manifest",
     "_write_desktop_focus_file",

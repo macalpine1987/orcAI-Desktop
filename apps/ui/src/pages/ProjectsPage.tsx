@@ -37,7 +37,8 @@ export function ProjectsPage() {
     wizardError, openWizard, cancelWizard, onWizardPickParent,
     onWizardNext, onWizardDisplayName, selectProject, onOpenFolder, onOpenExisting,
     onChangeFocus, onDeleteProject, onInit, onAddWav, onAddAnnotations, onDeleteAnnotations,
-    onConfirmDeleteFiles, onChannelChange, toggleRow, onToggleAutoSyncCsv, onPredict,
+    onConfirmDeleteFiles, onChannelChange, toggleRow, importQueue, cancelImportQueue,
+    dismissImportQueue, onToggleAutoSyncCsv, onPredict,
     trainWizardBlocked, onOpenTraining, onNextStep, onValidateParameters, onSaveParameters,
     onExportParameters, subtitle, tabCounts,
     importWavPaths, importAnnotationPaths, refreshList, setSelectedRows,
@@ -242,6 +243,9 @@ export function ProjectsPage() {
                           onRefreshTable={() => setRefreshOpen(true)}
                           onAddWav={() => void onAddWav()}
                           onImportWavPaths={(paths) => void importWavPaths(paths)}
+                          importQueue={importQueue}
+                          onCancelImport={cancelImportQueue}
+                          onDismissImport={dismissImportQueue}
                           onDeleteSelected={() => setDeleteFilesOpen(true)}
                           onChannelChange={(recording, channel) =>
                             void onChannelChange(recording, channel)
@@ -255,6 +259,9 @@ export function ProjectsPage() {
                           mode={mode}
                           busy={busy}
                           canModify={canModify}
+                          importQueue={importQueue}
+                          onCancelImport={cancelImportQueue}
+                          onDismissImport={dismissImportQueue}
                           onAddAnnotations={() => void onAddAnnotations()}
                           onImportPaths={(paths) => void importAnnotationPaths(paths)}
                           onDeleteAnnotations={(names) => void onDeleteAnnotations(names)}

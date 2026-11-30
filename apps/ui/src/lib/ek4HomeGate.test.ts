@@ -144,7 +144,17 @@ describe("T-1 home gate · B project + summary", () => {
     expect(planRail).toContain("homeWizardPlanFocusStepId");
     expect(planRail).toContain("scrollElementIntoScroller");
     expect(planRail).toContain("data-plan-focus");
+    expect(planRail).toMatch(/\}, \[focusId\]\);/);
+    expect(planRail).not.toMatch(/\}, \[focusId, steps\]\);/);
     expect(card).toContain("home-project-monitor-btn");
+    expect(card).toContain("--home-wizard-pulse-delay");
+    /* Pulse phase must not retie on every poll (restarts LED + Monitor animation). */
+    expect(card).toMatch(
+      /useLayoutEffect\(\(\) => \{[\s\S]*?\}, \[showWizardPlan\]\)/,
+    );
+    expect(card).not.toMatch(
+      /--home-wizard-pulse-delay[\s\S]*?\}, \[showWizardPlan, monitorLive, wizardPlanSteps\]/,
+    );
     const homeCss = read(src("styles/home.css"));
     expect(homeCss).toMatch(
       /\.home-project-monitor-wrap\.predict-tabs-m03\s*\{[^}]*right:\s*1rem/s,
@@ -226,6 +236,8 @@ describe("T-1 home gate · D jobs + shell meta", () => {
     expect(source).toContain("jobs.colTarget");
     expect(source).toContain("jobs.colStatus");
     expect(source).toContain("jobs.colDuration");
+    expect(source).toContain('job.status === "pending"');
+    expect(source).toContain('status === "running"');
     expect(source).toContain("home.recentJobsColFinished");
     expect(source).toContain("finishedAt ? formatJobTime(finishedAt) : \"—\"");
     expect(source).toContain("jobs-command-label");

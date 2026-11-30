@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 import type { ProjectAnnotations } from "../../api/projects";
 import { formatBytes } from "../../lib/formatAudio";
+import type { ProjectImportQueueState } from "../../lib/projectImportQueue";
 import type { ProjectsPageMode } from "../../lib/projectsStudio";
 import { IconPlus, IconTxtLarge } from "./ProjectsIcons";
+import { ProjectImportQueuePanel } from "./ProjectImportQueuePanel";
 import { useAnnotationDropZone } from "./useAnnotationDropZone";
 
 type Props = {
@@ -13,6 +15,9 @@ type Props = {
   mode: ProjectsPageMode;
   busy: boolean;
   canModify: boolean;
+  importQueue?: ProjectImportQueueState | null;
+  onCancelImport?: () => void;
+  onDismissImport?: () => void;
   onAddAnnotations: () => void;
   onImportPaths: (paths: string[]) => void;
   onDeleteAnnotations: (names: string[]) => void;
@@ -31,12 +36,17 @@ export function ProjectAnnotationsTab({
   mode,
   busy,
   canModify,
+  importQueue = null,
+  onCancelImport,
+  onDismissImport,
   onAddAnnotations,
   onImportPaths,
   onDeleteAnnotations,
   onOpenAnnotationsFolder,
 }: Props) {
   const { t } = useTranslation();
+  const annQueue =
+    importQueue?.kind === "annotations" ? importQueue : null;
   const dropEnabled = canModify && !busy;
   const { zoneRef, active: dropActive, dropProps } = useAnnotationDropZone({
     enabled: dropEnabled,
@@ -123,6 +133,13 @@ export function ProjectAnnotationsTab({
   if (empty) {
     return (
       <div className="space-y-3">
+        {annQueue ? (
+          <ProjectImportQueuePanel
+            queue={annQueue}
+            onCancel={onCancelImport}
+            onDismiss={onDismissImport}
+          />
+        ) : null}
         <div
           ref={zoneRef}
           className={clsx("ps-empty", dropActive && "is-drop-active")}
@@ -151,6 +168,13 @@ export function ProjectAnnotationsTab({
       className={clsx("space-y-3 ps-recordings-drop", dropActive && "is-drop-active")}
       {...dropProps}
     >
+      {annQueue ? (
+        <ProjectImportQueuePanel
+          queue={annQueue}
+          onCancel={onCancelImport}
+          onDismiss={onDismissImport}
+        />
+      ) : null}
       <p className="ps-hint-bar">{t("projects.studio.annotations.maskNote")}</p>
 
       <div className="ps-toolbar">

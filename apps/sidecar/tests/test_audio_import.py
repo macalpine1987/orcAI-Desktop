@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+import struct
+import tempfile
 import unittest
+import wave
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from orcai_desktop_sidecar.adapters.audio_import import run_import_audio
 from orcai_desktop_sidecar.wav_io import audio_import_kind
+
+
+def _write_pcm16_wav(path: Path, *, frames: int = 800, sample_rate: int = 48_000) -> None:
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(struct.pack("<" + "h" * frames, *([0] * frames)))
 
 
 def _patch_run_import_globals(**replacements: object):
@@ -25,6 +36,38 @@ class TestAudioImportKind(unittest.TestCase):
         self.assertEqual(audio_import_kind("/a.WAV"), "wav")
         self.assertIsNone(audio_import_kind("/a.flac"))
         self.assertIsNone(audio_import_kind("/a.mp3"))
+
+
+class TestImportAudioDuplicates(unittest.TestCase):
+    def test_duplicate_basename_is_rejected(self) -> None:
+        from orcai_desktop_sidecar.project_recordings_io import (
+            DUPLICATE_IMPORT_ERROR,
+            import_audio_path,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project_dir = root / "proj"
+            rec = project_dir / "recordings"
+            rec.mkdir(parents=True)
+            existing = rec / "clip.wav"
+            _write_pcm16_wav(existing)
+            src = root / "other" / "clip.wav"
+            src.parent.mkdir()
+            _write_pcm16_wav(src)
+
+            with patch(
+                "orcai_desktop_sidecar.project_recordings_io.db_session",
+            ) as db_session, patch(
+                "orcai_desktop_sidecar.project_recordings_io.get_project_row",
+                return_value={"id": "p1", "path": str(project_dir)},
+            ):
+                db_session.return_value.__enter__.return_value = object()
+                db_session.return_value.__exit__.return_value = None
+                with self.assertRaises(ValueError) as ctx:
+                    import_audio_path("p1", src)
+            self.assertEqual(str(ctx.exception), DUPLICATE_IMPORT_ERROR)
+            self.assertFalse((rec / "clip_1.wav").exists())
 
 
 class TestImportAudioJob(unittest.TestCase):

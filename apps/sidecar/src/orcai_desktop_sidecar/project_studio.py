@@ -8,7 +8,6 @@ from orcai_desktop_sidecar.project_studio_annotations import (
     _list_annotation_txt_files,
     _paired_annotation_labels,
     _starter_calls,
-    _unique_annotation_dest,
     _wav_stems,
     adopt_annotation_calls,
     annotations_matrix,

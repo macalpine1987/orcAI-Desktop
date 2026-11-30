@@ -74,9 +74,8 @@ export function HomeRecentJobs() {
 
   const recent = jobs.slice(0, Math.min(visibleLimit, HOME_RECENT_JOBS_LIMIT));
   const allJobsEnabled = engineReady && hasActiveProject(workspace);
-  const hasLiveDuration = recent.some(
-    (job) => job.status === "running" || job.status === "pending",
-  );
+  // Match Jobs page: pending (queued) has no live Duration — only running ticks.
+  const hasLiveDuration = recent.some((job) => job.status === "running");
   const nowSec = useNowSec(hasLiveDuration);
   /** After first settled empty list, keep empty copy — avoid poll «загрузка» flash. */
   const settledEmptyRef = useRef(false);
@@ -145,12 +144,15 @@ export function HomeRecentJobs() {
             </thead>
             <tbody>
               {recent.map((job) => {
-                const duration = jobDurationSec(job, nowSec);
                 const terminal =
                   job.status === "completed" ||
                   job.status === "failed" ||
                   job.status === "cancelled";
                 const finishedAt = terminal ? job.updated_at : null;
+                const durationLabel =
+                  job.status === "pending"
+                    ? "—"
+                    : formatDuration(jobDurationSec(job, nowSec));
                 return (
                   <tr
                     key={job.id}
@@ -170,7 +172,7 @@ export function HomeRecentJobs() {
                       <JobStatusPill status={job.status} />
                     </td>
                     <td className="jobs-table-col-duration font-mono text-foreground-muted">
-                      {duration != null ? formatDuration(duration) : "—"}
+                      {durationLabel}
                     </td>
                     <td className="jobs-table-col-finished font-mono text-foreground-muted">
                       {finishedAt ? formatJobTime(finishedAt) : "—"}

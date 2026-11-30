@@ -506,6 +506,28 @@ class ProjectStudioTests(unittest.TestCase):
         self.assertEqual(deleted["removed"], ["orphan.txt"])
         self.assertEqual(deleted["unpaired"], [])
 
+    def test_import_annotations_rejects_duplicate_basename(self) -> None:
+        project = self._project()
+        project_dir = Path(project["path"])
+        rec = project_dir / "recordings"
+        ann = project_dir / "annotations"
+        rec.mkdir(exist_ok=True)
+        ann.mkdir(exist_ok=True)
+        _write_pcm16_wav(rec / "a.wav")
+        (ann / "a.txt").write_text("0.0\t1.0\tBR\n", encoding="utf-8")
+        src = self._home / "a.txt"
+        src.write_text("0.0\t1.0\tWHISTLE\n", encoding="utf-8")
+
+        result = import_annotations(project["id"], [str(src)])
+        self.assertEqual(result["imported_count"], 0)
+        self.assertEqual(len(result["failed"]), 1)
+        self.assertEqual(result["failed"][0]["error"], "duplicate")
+        self.assertFalse((ann / "a_1.txt").is_file())
+        self.assertEqual(
+            (ann / "a.txt").read_text(encoding="utf-8"),
+            "0.0\t1.0\tBR\n",
+        )
+
     def test_import_annotations_replaces_untouched_starter_calls(self) -> None:
         """Starter calls with none of those names in the files become the annotation classes."""
         project = self._project()

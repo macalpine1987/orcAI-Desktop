@@ -67,9 +67,8 @@ export function JobsPage() {
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
-  const hasLiveDuration = jobs.some(
-    (job) => job.status === "running" || job.status === "pending",
-  );
+  // Pending rows show "—" for Duration; only running needs a ticking clock.
+  const hasLiveDuration = jobs.some((job) => job.status === "running");
   const nowSec = useNowSec(hasLiveDuration);
   /** After the first settled empty fetch, keep «нет задач» — do not flash «загрузка» on poll. */
   const settledEmptyRef = useRef(false);

@@ -3,7 +3,12 @@
     "wavOnlyOne": "Only WAV audio files can be uploaded. The file \"{{name}}\" is not supported.",
     "wavOnlyMany": "Only WAV audio files can be uploaded. Unsupported files: {{names}}.",
     "txtOnlyOne": "Only .txt annotation files can be added. The file \"{{name}}\" is not supported.",
-    "txtOnlyMany": "Only .txt annotation files can be added. Unsupported files: {{names}}."
+    "txtOnlyMany": "Only .txt annotation files can be added. Unsupported files: {{names}}.",
+    "folderNoWavOne": "The folder \"{{name}}\" contains no WAV files.",
+    "folderNoWavMany": "The selected folders contain no WAV files.",
+    "folderNoTxtOne": "The folder \"{{name}}\" contains no .txt annotation files.",
+    "folderNoTxtMany": "The selected folders contain no .txt annotation files.",
+    "duplicate": "a file with this name is already in the project"
   },
   "app": {
     "name": "orcAI Desktop",
@@ -1107,6 +1112,22 @@
         "needsEngine": "Requires the orcAI engine (Home → “Start”).",
         "needsSidecar": "Requires the Sidecar (Home → “Start”)."
       },
+      "importQueue": {
+        "titleWav": "Importing recordings",
+        "titleAnn": "Importing annotations",
+        "progress": "{{done}} / {{total}}",
+        "cancel": "Cancel",
+        "cancelling": "Cancelling…",
+        "dismiss": "Dismiss",
+        "statusQueued": "queued",
+        "statusRunning": "importing",
+        "statusDone": "done",
+        "statusDonePaired": "done · paired",
+        "statusDoneUnpaired": "done · no WAV",
+        "statusError": "failed",
+        "statusDuplicate": "duplicate",
+        "errorsFoot": "Failed: {{count}}"
+      },
       "offline": {
         "notFound": "Project was not found in the Desktop registry."
       },
@@ -1257,7 +1278,7 @@
         "pathOpenTitle": "Open project folder",
         "pathOpenDesc": "An existing project folder on disk — no re-init.",
         "pathOpenCmd": "open project folder",
-        "dropHint": "Drop WAV files here",
+        "dropHint": "Drop WAV files or a folder of them here",
         "memoAria": "Project catalog memo",
         "memoTitle": "Inside the folder",
         "memoLead": "A project is a folder on disk. After init you get parameters; WAV and the table come next:",
@@ -1271,7 +1292,7 @@
         "file": "File",
         "emptyTitle": "Add annotations",
         "empty": "Audacity-style .txt labels are copied into annotations/. The .txt name must match the WAV name without extension: clip.wav → clip.txt.",
-        "dropHint": "Drop .txt here or click “Add annotations”",
+        "dropHint": "Drop .txt files or a folder of them here — or click “Add annotations”",
         "add": "Add annotations",
         "openFolder": "Open annotations/",
         "summary": "Labeled: {{annotated}} of {{total}} · without WAV pair: {{unpaired}}",

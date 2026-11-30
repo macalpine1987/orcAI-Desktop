@@ -110,21 +110,29 @@ def normalize_wav_extensions(directory: Path) -> int:
     return renamed
 
 
-def _unique_destination(dest_dir: Path, filename: str) -> Path:
+def _wav_destination_name(filename: str) -> str:
     base = Path(filename).name
     if Path(base).suffix.lower() == WAV_SUFFIX:
-        base = f"{Path(base).stem}{WAV_SUFFIX}"
-    candidate = dest_dir / base
-    if not candidate.exists():
-        return candidate
-    stem = Path(base).stem
-    suffix = Path(base).suffix
-    n = 1
-    while True:
-        candidate = dest_dir / f"{stem}_{n}{suffix}"
-        if not candidate.exists():
-            return candidate
-        n += 1
+        return f"{Path(base).stem}{WAV_SUFFIX}"
+    return base
+
+
+def _find_existing_by_name(dest_dir: Path, filename: str) -> Path | None:
+    """Case-insensitive match for an existing file in ``dest_dir`` (APFS/HFS)."""
+    want = Path(filename).name.casefold()
+    if not dest_dir.is_dir():
+        return None
+    try:
+        for child in dest_dir.iterdir():
+            if child.is_file() and child.name.casefold() == want:
+                return child
+    except OSError:
+        return None
+    return None
+
+
+# Stable machine code for UI localization (do not translate here).
+DUPLICATE_IMPORT_ERROR = "duplicate"
 
 
 def import_audio_path(
@@ -133,7 +141,11 @@ def import_audio_path(
     *,
     log: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
-    """Import one WAV file (copy) into project recordings."""
+    """Import one WAV file (copy) into project recordings.
+
+    Same basename already in ``recordings/`` → ``ValueError("duplicate")``
+    (no silent ``name_1.wav`` rename — that breaks pairing with annotations).
+    """
     from orcai_desktop_sidecar.wav_io import (
         IMPORT_AUDIO_SUFFIXES,
         audio_import_kind,
@@ -161,10 +173,29 @@ def import_audio_path(
     dest_dir = recordings_dir(project_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
 
+    dest_name = _wav_destination_name(src_path.name)
+    existing = _find_existing_by_name(dest_dir, dest_name)
+    if existing is not None:
+        try:
+            if existing.resolve() == src_path:
+                # Source is already the project file — idempotent success.
+                meta = validate_wav_for_project(src_path)
+                return {
+                    "source": str(src_path),
+                    "dest": str(existing),
+                    "name": existing.name,
+                    "kind": kind,
+                    "sample_rate_hz": meta["sample_rate_hz"],
+                    "bit_depth": meta["bit_depth"],
+                }
+        except OSError:
+            pass
+        raise ValueError(DUPLICATE_IMPORT_ERROR)
+
     if log:
         log("Copying WAV…")
     meta = validate_wav_for_project(src_path)
-    dest = _unique_destination(dest_dir, src_path.name)
+    dest = dest_dir / dest_name
     shutil.copy2(src_path, dest)
 
     _touch_project(project_id)

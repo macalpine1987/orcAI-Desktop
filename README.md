@@ -2,7 +2,7 @@
 
 Desktop application for [orcAI](https://github.com/ethz-tb/orcAI), a tool for training, testing and applying AI models that detect acoustic signals in spectrograms generated from audio recordings.
 
-> **Status:** working prototype. Based on orcAI **3.0.4**. Current Desktop release: **1.0.4**.
+> **Status:** working prototype. Based on orcAI **3.0.4**. Current Desktop release: **1.0.5**.
 
 ![Home — runtime, current project, and recent jobs](docs/screenshots/home.png)
 

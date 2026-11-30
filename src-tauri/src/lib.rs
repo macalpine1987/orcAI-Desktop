@@ -148,6 +148,7 @@ pub fn run() {
             shell_ensure_dir,
             shell_write_text_file,
             shell_ensure_file,
+            shell_collect_matching_files,
             shell_clear_orcai_spec_cache,
             shell_reset_orcai_desktop_db,
             shell_wipe_orcai_desktop_dir,
