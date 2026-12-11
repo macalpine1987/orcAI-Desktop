@@ -2,7 +2,7 @@
 
 Desktop application for [orcAI](https://github.com/ethz-tb/orcAI), a tool for training, testing and applying AI models that detect acoustic signals in spectrograms generated from audio recordings.
 
-> **Status:** working prototype. Based on orcAI **3.0.5**. Source: **1.0.5**. Latest downloadable release: **1.0.4** (macOS arm64).
+> **Status:** working prototype. Based on orcAI **3.0.5**. Current release: **1.0.5** (macOS arm64).
 
 **Home**  
 Runtime, the current project, and recent jobs.
@@ -56,8 +56,8 @@ Detection summary, class distribution, and export.
 
 ## Download
 
-The latest public release is **1.0.4** for macOS (Apple Silicon, arm64):  
-[orcAI Desktop 1.0.4](https://github.com/macalpine1987/orcAI-Desktop/releases/tag/v1.0.4)
+The latest public release is **1.0.5** for macOS (Apple Silicon, arm64):  
+[orcAI Desktop 1.0.5](https://github.com/macalpine1987/orcAI-Desktop/releases/tag/v1.0.5)
 
 Open the `.dmg` and drag the app to **Applications**.
 
@@ -67,7 +67,7 @@ If macOS blocks the first launch (ad-hoc / unsigned build), open **System Settin
 
 | Platform | Status |
 |---|---|
-| macOS arm64 (Apple Silicon) | Released (**1.0.4**) |
+| macOS arm64 (Apple Silicon) | Released (**1.0.5**) |
 | macOS x86_64 (Intel) | Not shipped |
 | Linux | In progress |
 | Windows | Not planned |
