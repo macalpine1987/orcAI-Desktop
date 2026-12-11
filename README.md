@@ -68,9 +68,7 @@ If macOS blocks the first launch (ad-hoc / unsigned build), open **System Settin
 | Platform | Status |
 |---|---|
 | macOS arm64 (Apple Silicon) | Released (**1.0.5**) |
-| macOS x86_64 (Intel) | Not shipped |
 | Linux | In progress |
-| Windows | Not planned |
 
 ## Architecture
 
