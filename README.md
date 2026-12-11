@@ -123,7 +123,7 @@ npm run dev
 cd apps/ui && npm install && npm run dev
 ```
 
-Then open <http://localhost:1420>. Recognition and training will not work unless a sidecar is already running; see [Configuration](#configuration).
+Then open <http://localhost:1420>. Predictions and training will not work unless a sidecar is already running; see [Configuration](#configuration).
 
 ## Building a macOS release
 
