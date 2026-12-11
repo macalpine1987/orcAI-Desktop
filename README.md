@@ -2,7 +2,7 @@
 
 Desktop application for [orcAI](https://github.com/ethz-tb/orcAI), a tool for training, testing and applying AI models that detect acoustic signals in spectrograms generated from audio recordings.
 
-> **Status:** working prototype. Based on orcAI **3.0.5**. Current Desktop release: **1.0.5**.
+> **Status:** working prototype. Based on orcAI **3.0.5**. Source: **1.0.5**. Latest downloadable release: **1.0.4** (macOS arm64).
 
 ![Home — runtime, current project, and recent jobs](docs/screenshots/home.png)
 
@@ -23,7 +23,7 @@ Desktop application for [orcAI](https://github.com/ethz-tb/orcAI), a tool for tr
 ## Features
 
 - **Projects:** create and manage orcAI project folders, recordings, annotations, and artifacts.
-- **Recognition:** apply an orcAI model to a single `.wav` file or to a batch described by a `recording_table.csv`. Files are picked through the native system dialog.
+- **Predictions:** apply an orcAI model to a single `.wav` file or to a batch described by a `recording_table.csv`. Files are picked through the native system dialog.
 - **Analysis and filtering:** built-in spectrogram, detections table, duration / probability filters; original prediction files are kept; filtered outputs are written beside them.
 - **Results:** summary KPIs and export (CSV / Audacity-compatible labels).
 - **Training and testing:** full training pipeline from the Lab (prep steps, optional hpsearch, train, test), wizard, detached train monitor, and models studio (import / export / test). These functions need the local sidecar **and** the orcAI engine running (start them from **Home → Start**).
@@ -55,7 +55,7 @@ The app has three parts:
 
 1. **Tauri 2 shell** (`src-tauri/`) — native window, system dialogs, packaging, sidecar process lifecycle.
 2. **React interface** (`apps/ui/`) — Lab UI (Vite + TypeScript + Tailwind). In development: `http://localhost:1420`.
-3. **FastAPI sidecar** (`apps/sidecar/`) — local Python service that wraps orcAI **3.0.5** for recognition, training, spectrograms, and project I/O. Development and release builds use a bundled / prepared Python environment, not a random system interpreter.
+3. **FastAPI sidecar** (`apps/sidecar/`) — local Python service that wraps orcAI **3.0.5** for predictions, training, spectrograms, and project I/O. Development and release builds use a bundled / prepared Python environment, not a random system interpreter.
 
 The UI talks to the sidecar over HTTP on localhost. In development the sidecar picks a free port for the session. Sidecar routes: [`apps/sidecar/README.md`](apps/sidecar/README.md).
 
