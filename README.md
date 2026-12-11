@@ -4,7 +4,30 @@ Desktop application for [orcAI](https://github.com/ethz-tb/orcAI), a tool for tr
 
 > **Status:** working prototype. Based on orcAI **3.0.5**. Source: **1.0.5**. Latest downloadable release: **1.0.4** (macOS arm64).
 
-![Home — runtime, current project, and recent jobs](docs/screenshots/home.png)
+**Home**  
+Runtime, the current project, and recent jobs.
+
+![Home](docs/screenshots/home.png)
+
+**Projects**  
+Recordings, annotations, and whether the project is ready to predict or train.
+
+![Projects](docs/screenshots/projects.png)
+
+**Predictions**  
+Spectrogram with labels, a duration filter, and the detections table.
+
+![Predictions](docs/screenshots/predictions.png)
+
+**Training Pipeline**  
+Eight orcAI steps, from spectrograms through training to testing.
+
+![Training Pipeline](docs/screenshots/training.png)
+
+**Results**  
+Detection summary, class distribution, and export.
+
+![Results](docs/screenshots/results.png)
 
 ## Contents
 
