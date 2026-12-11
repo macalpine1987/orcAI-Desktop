@@ -62,19 +62,15 @@ export function PredictProfileSaveAsDialog({
               className="w-full rounded border border-border bg-muted px-3 py-2 text-sm"
             />
           </label>
-          <div className="mt-4 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded border border-border px-3 py-1.5 text-sm hover:bg-muted"
-            >
+          <div className="modal-dialog-actions">
+            <button type="button" onClick={onCancel} className="ps-btn">
               {t("common.cancel")}
             </button>
             <button
               type="button"
               disabled={!name.trim()}
               onClick={() => onConfirm(name.trim())}
-              className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg disabled:opacity-40"
+              className="ps-btn ps-btn-primary"
             >
               {t("predict.profile.saveAsConfirm")}
             </button>

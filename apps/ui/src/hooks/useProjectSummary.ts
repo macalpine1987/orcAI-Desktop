@@ -30,6 +30,29 @@ type SummarySlot = {
 
 const summarySlots = new Map<string, SummarySlot>();
 const SUMMARY_SLOTS_MAX = 24;
+const summaryListeners = new Map<string, Set<(summary: ProjectSummary | null) => void>>();
+
+function subscribeProjectSummary(
+  projectId: string,
+  listener: (summary: ProjectSummary | null) => void,
+): () => void {
+  let set = summaryListeners.get(projectId);
+  if (!set) {
+    set = new Set();
+    summaryListeners.set(projectId, set);
+  }
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0) summaryListeners.delete(projectId);
+  };
+}
+
+function notifyProjectSummary(projectId: string, summary: ProjectSummary | null): void {
+  const set = summaryListeners.get(projectId);
+  if (!set) return;
+  for (const listener of set) listener(summary);
+}
 
 function trimSummarySlots(): void {
   while (summarySlots.size > SUMMARY_SLOTS_MAX) {
@@ -45,6 +68,10 @@ function isProjectNotFound(err: unknown): boolean {
 
 export function peekProjectSummary(projectId: string): ProjectSummary | null {
   return summarySlots.get(projectId)?.summary ?? null;
+}
+
+export function clearProjectSummariesForTests(): void {
+  summarySlots.clear();
 }
 
 /** One in-flight request per project unless the caller asks for a fresh walk. */
@@ -71,6 +98,7 @@ export function loadProjectSummary(
       const cur = summarySlots.get(projectId);
       if (!cur?.stamp || cur.stamp === stamp) {
         summarySlots.set(projectId, { at: Date.now(), summary, stamp });
+        notifyProjectSummary(projectId, summary);
       }
       return summary;
     },
@@ -103,28 +131,37 @@ export function useProjectSummary(
   }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const projectIdRef = useRef(projectId);
+  const onlineRef = useRef(online);
+  projectIdRef.current = projectId;
+  onlineRef.current = online;
 
   const refresh = useCallback(
     async (opts?: { silent?: boolean; fresh?: boolean }) => {
-      if (!projectId || !online) {
+      const requestedId = projectId;
+      const stillCurrent = () =>
+        projectIdRef.current === requestedId && onlineRef.current;
+      if (!requestedId || !online) {
         setSummary(null);
         setLoading(false);
         setError(null);
         return;
       }
       const fresh = Boolean(opts?.fresh);
-      const known = fresh ? null : peekProjectSummary(projectId);
+      const known = fresh ? null : peekProjectSummary(requestedId);
       if (known) setSummary(known);
       const silent = Boolean(opts?.silent) || known != null;
       if (!silent) setLoading(true);
       setError(null);
       try {
-        const data = await loadProjectSummary(projectId, fresh);
+        const data = await loadProjectSummary(requestedId, fresh);
+        if (!stillCurrent()) return;
         setSummary(data);
       } catch (err) {
+        if (!stillCurrent()) return;
         if (isProjectNotFound(err)) {
-          clearActiveProjectIf(projectId, { notice: true });
-          summarySlots.delete(projectId);
+          clearActiveProjectIf(requestedId, { notice: true });
+          summarySlots.delete(requestedId);
           setSummary(null);
           setError(null);
           return;
@@ -132,11 +169,19 @@ export function useProjectSummary(
         if (!silent) setSummary(null);
         setError(formatUserFacingErrorRequired(err, t));
       } finally {
-        if (!silent) setLoading(false);
+        if (!silent && stillCurrent()) setLoading(false);
       }
     },
     [online, projectId, t],
   );
+
+  useEffect(() => {
+    if (!projectId) return;
+    return subscribeProjectSummary(projectId, (next) => {
+      if (projectIdRef.current !== projectId) return;
+      setSummary(next);
+    });
+  }, [projectId]);
 
   useEffect(() => {
     void refresh();

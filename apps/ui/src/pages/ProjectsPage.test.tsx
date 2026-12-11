@@ -44,6 +44,7 @@ const api = vi.hoisted(() => ({
   fetchProjectRecordings: vi.fn(),
   fetchProjectAnnotations: vi.fn(),
   fetchProjectParameters: vi.fn(),
+  updateProject: vi.fn(),
 }));
 
 vi.mock("react-router-dom", async () => {
@@ -115,8 +116,13 @@ vi.mock("../api/projects", async () => {
       api.fetchProjectAnnotations(...args),
     fetchProjectParameters: (...args: unknown[]) =>
       api.fetchProjectParameters(...args),
+    updateProject: (...args: unknown[]) => api.updateProject(...args),
   };
 });
+
+vi.mock("../lib/runProjectRecordingTableSync", () => ({
+  runProjectRecordingTableSync: vi.fn(async () => ({ id: "job-sync" })),
+}));
 
 import { ProjectsPage } from "./ProjectsPage";
 
@@ -373,6 +379,67 @@ describe("ProjectsPage · tab-strip predict CTA", () => {
     unmount();
   });
 
+  it("drops the refresh highlight as soon as auto-sync is turned on", async () => {
+    const { container, unmount } = await renderStudio({
+      syncStatus: "stale",
+      autoSync: false,
+    });
+    const refreshOf = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
+        /^Обновить таблицу$|^Refresh table$/i.test((b.textContent ?? "").trim()),
+      );
+    const manual = refreshOf();
+    expect(manual?.disabled).toBe(false);
+    expect(manual?.classList.contains("ps-btn-attention")).toBe(true);
+
+    const saved = project({ auto_sync_recording_table: true });
+    let resolveUpdate: (value: ProjectRecord) => void = () => undefined;
+    api.updateProject.mockImplementation(
+      () =>
+        new Promise<ProjectRecord>((resolve) => {
+          resolveUpdate = resolve;
+        }),
+    );
+    let resolveStale: (value: ProjectRecord) => void = () => undefined;
+    api.fetchProject.mockImplementationOnce(
+      () =>
+        new Promise<ProjectRecord>((resolve) => {
+          resolveStale = resolve;
+        }),
+    );
+    api.fetchProject.mockResolvedValue(saved);
+
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+    });
+
+    const sync = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
+      /Обновлять столбцы CSV автоматически|Update CSV columns automatically/i.test(
+        b.textContent ?? "",
+      ),
+    );
+    await act(async () => {
+      sync?.click();
+      await Promise.resolve();
+    });
+    expect(refreshOf()?.disabled).toBe(true);
+    expect(refreshOf()?.classList.contains("ps-btn-attention")).toBe(false);
+    expect(sync?.classList.contains("is-on")).toBe(true);
+
+    await act(async () => {
+      resolveUpdate(saved);
+      resolveStale(project({ auto_sync_recording_table: false }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await flushUi();
+    expect(refreshOf()?.disabled).toBe(true);
+    expect(refreshOf()?.classList.contains("ps-btn-attention")).toBe(false);
+    expect(sync?.classList.contains("is-on")).toBe(true);
+    unmount();
+  });
+
   it("disables Predict CTA when there are no WAV rows", async () => {
     const { container, unmount } = await renderStudio({
       syncStatus: "current",
@@ -483,6 +550,10 @@ describe("ProjectsPage · guided annotate tab", () => {
     expect(recordingsTab?.getAttribute("aria-selected")).toBe("true");
     expect(annotationsTab?.getAttribute("aria-selected")).toBe("false");
     expect(annotationsTab?.classList.contains("is-guided")).toBe(true);
+    expect(container.querySelector(".ps-next-step")).toBeNull();
+    act(() => {
+      container.querySelector<HTMLButtonElement>(".ps-tabs-steps")?.click();
+    });
     expect(container.querySelector(".ps-next-step.is-guided")).toBeTruthy();
     unmount();
   });
@@ -508,6 +579,9 @@ describe("ProjectsPage · guided annotate tab", () => {
       },
     });
 
+    act(() => {
+      container.querySelector<HTMLButtonElement>(".ps-tabs-steps")?.click();
+    });
     const guided = container.querySelector<HTMLButtonElement>(".ps-next-step.is-guided");
     expect(guided).toBeTruthy();
     expect(
@@ -524,6 +598,25 @@ describe("ProjectsPage · guided annotate tab", () => {
     expect(
       container.querySelector('#projects-tab-annotations')?.getAttribute("aria-selected"),
     ).toBe("true");
+    unmount();
+  });
+
+  it("places the annotations folder button before the training wizard", async () => {
+    const { container, unmount } = await renderStudio({ focus: "full" });
+    act(() => {
+      container.querySelector<HTMLButtonElement>("#projects-tab-annotations")?.click();
+    });
+    await flushUi();
+    const labels = Array.from(
+      container.querySelectorAll(".ps-annotations-actions-side button"),
+    ).map((b) => b.textContent?.replace(/\s+/g, " ").trim() ?? "");
+    expect(labels[0]).toMatch(/Открыть папку с аннотациями|Open annotations folder/);
+    expect(labels[1]).toMatch(/Мастер обучения|Training wizard/);
+    expect(container.querySelector(".ps-tabs-trailing > .ps-keybar-metrics")).toBeTruthy();
+    expect(container.querySelector(".ps-tabs-under")).toBeNull();
+    expect(
+      container.querySelector(".ps-project-tabpanel.is-annotations .ps-annotations-actions-side"),
+    ).toBeTruthy();
     unmount();
   });
 

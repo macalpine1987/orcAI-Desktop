@@ -95,6 +95,7 @@ export function applyActiveProject(project: ProjectRecord): void {
     activeProjectId: project.id,
     activeProjectKind: normalizeProjectKind(project.project_kind),
     activeProjectFocus: resolveActiveProjectFocus(project),
+    activeProjectInitialized: project.initialized,
     projectDir: project.path,
     /** Human-readable label for Home / shell (P2-08). */
     projectName: project.display_name || project.orcai_name,
@@ -107,6 +108,14 @@ export function applyActiveProject(project: ProjectRecord): void {
       m.invalidateSpectrogramTileCache();
     });
   }
+}
+
+/** Keep the shell init flag in step with a fresh read of the active project. */
+export function rememberActiveProjectInitialized(initialized: boolean): void {
+  const ws = loadWorkspace();
+  if (!ws.activeProjectId) return;
+  if (ws.activeProjectInitialized === initialized) return;
+  saveWorkspace({ activeProjectInitialized: initialized });
 }
 
 /** Persist focus change for the active project (header model frame depends on it). */
@@ -131,6 +140,7 @@ export function clearActiveProjectIf(
     activeProjectId: null,
     activeProjectKind: null,
     activeProjectFocus: null,
+    activeProjectInitialized: null,
     projectDir: null,
     projectName: null,
     recordingTablePath: null,
@@ -162,6 +172,7 @@ export function reconcileWorkspaceWithProjects(
       patch.activeProjectId = null;
       patch.activeProjectKind = null;
       patch.activeProjectFocus = null;
+      patch.activeProjectInitialized = null;
       patch.projectDir = null;
       patch.projectName = null;
       patch.recordingTablePath = null;
@@ -173,6 +184,9 @@ export function reconcileWorkspaceWithProjects(
       if (ws.projectName !== label) patch.projectName = label;
       if (ws.activeProjectKind !== kind) patch.activeProjectKind = kind;
       if (ws.activeProjectFocus !== focus) patch.activeProjectFocus = focus;
+      if (ws.activeProjectInitialized !== active.initialized) {
+        patch.activeProjectInitialized = active.initialized;
+      }
       const table = active.recording_table_path ?? null;
       if (ws.recordingTablePath !== table) patch.recordingTablePath = table;
       applyPredictModelFromProject(active, { resetIfMissing: true });
@@ -190,6 +204,7 @@ export function reconcileWorkspaceWithProjects(
     patch.recordingTablePath = null;
     patch.activeProjectKind = null;
     patch.activeProjectFocus = null;
+    patch.activeProjectInitialized = null;
   }
 
   if (Object.keys(patch).length > 0) {

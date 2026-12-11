@@ -10,6 +10,7 @@ import {
   pickEquivalencesAfterLoad,
   publicationNamesFromEquivalences,
   replaceClassSynonyms,
+  selectedClassesMissingSynonym,
   synonymsByClassFromMap,
 } from "./equivalences";
 
@@ -34,6 +35,30 @@ describe("equivalences helpers", () => {
       BUZZ: "buzz",
     });
     expect(countSynonymRules(map)).toBe(2);
+    expect(
+      selectedClassesMissingSynonym(
+        [
+          { id: "SS", selected: true },
+          { id: "BUZZ", selected: true },
+          { id: "PHS", selected: false },
+        ],
+        map,
+      ),
+    ).toEqual([]);
+  });
+
+  it("lists only selected classes that have no synonym", () => {
+    const map = mapFromSynonymsByClass({ SS: ["N1"], BUZZ: [], WH: [] }, ["SS", "BUZZ", "WH"]);
+    expect(
+      selectedClassesMissingSynonym(
+        [
+          { id: "SS", selected: true },
+          { id: "BUZZ", selected: true },
+          { id: "WH", selected: false },
+        ],
+        map,
+      ),
+    ).toEqual(["BUZZ"]);
   });
 
   it(`caps Desktop UI at ${MAX_SYNONYMS_PER_CLASS} synonym per class`, () => {
@@ -53,6 +78,19 @@ describe("equivalences helpers", () => {
       ["SS"],
     );
     expect(map).toEqual({ N1: "SS", SS: "SS" });
+  });
+
+  it("keeps a selected class id mapped to itself and keeps extra synonyms", () => {
+    const map = ensureIdentity(
+      { SS: "BUZZ", BUZZ: "BUZZ", N1: "SS", pulsed: "SS" },
+      ["SS", "BUZZ"],
+    );
+    expect(map).toEqual({
+      SS: "SS",
+      BUZZ: "BUZZ",
+      N1: "SS",
+      pulsed: "SS",
+    });
   });
 
   it("parse / format JSON", () => {

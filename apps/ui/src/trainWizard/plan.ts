@@ -1,5 +1,6 @@
 import { joinFsPath } from "../lib/joinFsPath";
 import { hpsFileNameForModel, sanitizeWizardDataPaths } from "./defaults";
+import { ensureIdentity } from "./equivalences";
 import { fromScratchCommands, type PlanCommand } from "./planCommands";
 import type { TrainWizardDraft } from "./types";
 
@@ -37,16 +38,10 @@ export async function buildJobParams(
       ? null
       : draft.compression || "GZIP";
   const selectedCalls = draft.classes.filter((c) => c.selected).map((c) => c.id);
-  const identityEquivalences = Object.fromEntries(selectedCalls.map((c) => [c, c]));
-  const fromDraft =
-    draft.equivalencesMap && Object.keys(draft.equivalencesMap).length
-      ? { ...identityEquivalences, ...draft.equivalencesMap }
-      : identityEquivalences;
-  // Keep only mappings whose canonical class is still selected.
-  const equivalencesFallback = Object.fromEntries(
-    Object.entries(fromDraft).filter(([, canonical]) =>
-      selectedCalls.includes(canonical),
-    ),
+  // Identity wins over a file that points a class id at another class.
+  const equivalencesFallback = ensureIdentity(
+    draft.equivalencesMap ?? {},
+    selectedCalls,
   );
   const eqRel = paths.equivalencesRel.replace(/^\.\//, "");
   const equivalencesPath = await joinFsPath(projectDir, eqRel);
@@ -114,6 +109,8 @@ export async function buildJobParams(
         output_dir: hpsearchDir,
         hps_parameter: hpsPath,
         compression_type: compression,
+        // Sidecar deletes hps_logs only when overwrite is set.
+        overwrite: true,
         ...(draft.hpsearchParallel ? { parallel: true } : {}),
       };
     case "train":

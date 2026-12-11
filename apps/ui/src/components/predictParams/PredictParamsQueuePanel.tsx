@@ -25,7 +25,6 @@ type Props = {
   allAudio: PredictQueueFile[];
   visible: PredictQueueFile[];
   selectedCount: number;
-  hoursLabel: string | null;
   etaLabel: string;
   channelMap: Record<string, number>;
   settingsChannel: number;
@@ -48,7 +47,6 @@ export function PredictParamsQueuePanel({
   allAudio,
   visible,
   selectedCount,
-  hoursLabel,
   etaLabel,
   channelMap,
   settingsChannel,
@@ -66,14 +64,7 @@ export function PredictParamsQueuePanel({
               {t("predict.run.queueStudioTitle")}
             </h2>
             <span className="pp-col-meta">
-              {hoursLabel != null
-                ? t("predict.run.queueMeta", {
-                    count: allAudio.length,
-                    hours: hoursLabel,
-                  })
-                : t("predict.run.queueMetaCountOnly", {
-                    count: allAudio.length,
-                  })}
+              {t("predict.run.queueMetaCountOnly", { count: allAudio.length })}
             </span>
           </div>
           <p className="pp-queue-hint">{t("predict.run.queueStudioHint")}</p>
@@ -128,7 +119,7 @@ export function PredictParamsQueuePanel({
               <p className="pp-empty">{t("shellMeta.loading")}</p>
             ) : !queue || allAudio.length === 0 ? (
               <div className="pp-empty">
-                <p>{t("predict.queueEmpty")}</p>
+                <p>{t("predict.queueEmptyPage")}</p>
                 {canManageFiles ? (
                   <button
                     type="button"

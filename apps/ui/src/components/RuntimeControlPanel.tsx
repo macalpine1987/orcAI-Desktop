@@ -49,7 +49,22 @@ function IconRuntimeStart({ size = 14 }: { size?: number }) {
       aria-hidden
       className="shrink-0"
     >
-      <path d="M5.2 3.1c0-.45.48-.73.87-.52l7.2 4.05c.4.23.4.82 0 1.04l-7.2 4.05c-.39.22-.87-.06-.87-.52V3.1Z" />
+      <path d="M5.2 4.25c0-.45.48-.73.87-.52l7.2 4.05c.4.23.4.82 0 1.04l-7.2 4.05c-.39.22-.87-.06-.87-.52V4.25Z" />
+    </svg>
+  );
+}
+
+function IconRuntimeStop({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden
+      className="shrink-0"
+    >
+      <rect x="3.95" y="4.25" width="8.1" height="8.1" />
     </svg>
   );
 }
@@ -206,14 +221,17 @@ export function RuntimeControlPanel({
                 : t("home.serviceRestart")}
             </button>
           ) : null}
-          <button
-            type="button"
-            disabled={!canStop || busy}
-            onClick={onStop}
-            className="mat-btn text-sm disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {t("home.serviceStop")}
-          </button>
+          {canStop ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onStop}
+              className="mat-btn inline-flex items-center gap-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <IconRuntimeStop />
+              {t("home.serviceStop")}
+            </button>
+          ) : null}
         </div>
         {onRuntimeAutostartChange ? (
           <button

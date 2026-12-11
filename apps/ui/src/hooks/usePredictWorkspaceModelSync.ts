@@ -1,4 +1,4 @@
-import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
   getModelProfile,
   profilesForProject,
@@ -24,6 +24,7 @@ export function usePredictWorkspaceModelSync({
   presetModelGuardRef,
   seenProjectIdRef,
   workspaceActiveProjectId,
+  sectionActive,
 }: {
   draftSettings: PredictSettings;
   draftSettingsRef: MutableRefObject<PredictSettings>;
@@ -33,12 +34,23 @@ export function usePredictWorkspaceModelSync({
   presetModelGuardRef: MutableRefObject<boolean>;
   seenProjectIdRef: MutableRefObject<string | null | undefined>;
   workspaceActiveProjectId: string | null | undefined;
+  /** False while Predict stays mounted under another section (Models «Use»). */
+  sectionActive: boolean;
 }): void {
+  const sectionActiveRef = useRef(sectionActive);
+  sectionActiveRef.current = sectionActive;
   // Persist default/draft model once so shell + other pages see it without re-pick.
   useEffect(() => {
     const model = draftSettings.model?.trim();
     if (!model) return;
     const stored = loadPredictSettings();
+    // Hidden Predict still holds the previous model. Do not write it over
+    // the model chosen with «Использовать» while this page is off screen.
+    if (!sectionActiveRef.current) {
+      const storedDir = stored.modelDir?.trim() || undefined;
+      const draftDir = draftSettings.modelDir?.trim() || undefined;
+      if (stored.model !== model || storedDir !== draftDir) return;
+    }
     if (
       stored.model === model &&
       (stored.modelDir ?? undefined) === (draftSettings.modelDir ?? undefined)
@@ -108,6 +120,25 @@ export function usePredictWorkspaceModelSync({
     const syncModelFromWorkspace = () => {
       const stored = loadPredictSettings();
       const draft = draftSettingsRef.current;
+      const storedDir = stored.modelDir?.trim() || undefined;
+      const draftDir = draft.modelDir?.trim() || undefined;
+      // «Использовать» writes the model while this page is hidden. A preset
+      // must not put the previous builtin back over that choice.
+      if (
+        !sectionActiveRef.current &&
+        (stored.model !== draft.model || storedDir !== draftDir)
+      ) {
+        presetModelGuardRef.current = false;
+        setDraftSettings((prev) => {
+          const prevDir = prev.modelDir ?? undefined;
+          const nextDir = stored.modelDir ?? undefined;
+          if (prev.model === stored.model && prevDir === nextDir) return prev;
+          const next = { ...prev, model: stored.model, modelDir: stored.modelDir };
+          draftSettingsRef.current = next;
+          return next;
+        });
+        return;
+      }
       const selected = activeProfileIdRef.current
         ? getModelProfile(profilesRef.current, activeProfileIdRef.current)
         : undefined;

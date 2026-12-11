@@ -19,10 +19,6 @@ ResultsSource = Literal["predicted", "filtered", "annotations"]
 _RESULTS_SOFT_FILE_LIMIT = 2_000
 _RESULTS_SOFT_ROW_LIMIT = 5_000
 
-# Matches Desktop ``DEFAULT_PREDICT_SETTINGS.threshold`` / orcAI typical ``-th``.
-# Used only when predicted files exist but no predict job recorded a threshold.
-_DEFAULT_PREDICT_THRESHOLD = 0.5
-
 _SKIP_DIR_NAMES = {
     ".git",
     ".hg",
@@ -108,6 +104,37 @@ def _orcai_parameter_path(project_dir: Path) -> str | None:
     return None
 
 
+def results_source_presence(project_dir: str | Path) -> dict[str, bool]:
+    """Whether Results would list at least one file for each source.
+
+    Same name rules as ``_iter_label_files``: predicted and filtered files
+    anywhere under the project (vendor trees skipped); annotations only as
+    files sitting directly in the annotations directory.
+    """
+    root = Path(project_dir).resolve()
+    found = {"predicted": False, "filtered": False, "annotations": False}
+    from orcai_desktop_sidecar.project_registry import annotations_dir
+
+    ann = annotations_dir(root)
+    if ann.is_dir():
+        for path in ann.iterdir():
+            if path.is_file() and is_annotation_label_name(path.name):
+                found["annotations"] = True
+                break
+    if not root.is_dir():
+        return found
+    for _dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [name for name in dirnames if name not in _SKIP_DIR_NAMES]
+        for name in filenames:
+            if not found["filtered"] and is_filtered_label_name(name):
+                found["filtered"] = True
+            elif not found["predicted"] and is_predicted_label_name(name):
+                found["predicted"] = True
+        if found["predicted"] and found["filtered"]:
+            break
+    return found
+
+
 def _iter_label_files(project_dir: Path, source: ResultsSource) -> list[Path]:
     if source == "annotations":
         from orcai_desktop_sidecar.project_registry import annotations_dir
@@ -177,16 +204,16 @@ def resolve_results_thresholds(
     source: ResultsSource,
     detection_count: int,
 ) -> list[float]:
-    """Job ``-th`` values, else Desktop/orcAI default when predicted hits exist.
+    """Job ``-th`` values for predicted rows.
 
-    Filtered / annotations stay empty (duration-only / no mean_p seed).
+    Missing jobs stay empty: the KPI shows a dash instead of inventing 0.50.
+    Filtered / annotations stay empty even when this project has a predict job.
+    ``detection_count`` is unused; the UI decides the unknown-threshold hint.
     """
-    from_jobs = _thresholds_from_jobs(project_dir)
-    if from_jobs:
-        return from_jobs
-    if source == "predicted" and detection_count > 0:
-        return [_DEFAULT_PREDICT_THRESHOLD]
-    return []
+    del detection_count
+    if source != "predicted":
+        return []
+    return _thresholds_from_jobs(project_dir)
 
 
 def _preview_label_file(

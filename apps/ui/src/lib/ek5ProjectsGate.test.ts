@@ -65,18 +65,31 @@ describe("T-2 projects gate · requirements", () => {
     const tabs = read(src("components/projects/ProjectTabs.tsx"));
     expect(tabs).toContain("predict-tabs-m03");
     expect(tabs).toContain("predict-tab");
+    const studioCss = read(src("styles/projects-studio.css"));
+    expect(studioCss).toContain(".ps-tabs.predict-tabs-m03");
+    expect(studioCss).toContain("justify-content: flex-start");
+    expect(studioCss).toMatch(
+      /\.ps-tabs\.predict-tabs-m03 \.predict-tab\[aria-selected="true"\]\s*\{[^}]*background:\s*#2a2c2f/s,
+    );
+    expect(studioCss).toMatch(
+      /\.ps-tabs\.predict-tabs-m03 \.predict-tab\.is-guided:not\(\[aria-selected="true"\]\)\s*\{[^}]*background:\s*transparent/s,
+    );
   });
 
   it("2. m32 wizard: three soft-focus cards, focus stored via API (SQLite), not manifest", () => {
     const wizard = read(src("components/projects/ProjectCreateWizard.tsx"));
     expect(wizard).toContain("PROJECT_FOCUSES");
     expect(wizard).toContain("ps-focus-card");
+    expect(wizard).toContain("ProjectFocusGlyph");
+    expect(wizard).toContain('f === "full" && "is-full"');
     expect(wizard).toContain("projects.studio.wizard.next");
     const page = readProjectsModel();
     const flow = read(src("hooks/useProjectWizardFlow.ts"));
     expect(page + flow).toMatch(/createProject\(\{[\s\S]*?focus: wizardFocus/);
     expect(page).not.toContain("project_kind: projectKind");
     expect(page).toContain("useProjectWizardFlow");
+    expect(flow).toContain("notifySaved(projectNameConflictMessage");
+    expect(flow).not.toContain("setWizardError(projectNameConflictMessage");
   });
 
   it("2b. FR-2.17: no hard lock by project kind in nav / routes / palette", () => {
@@ -113,12 +126,29 @@ describe("T-2 projects gate · requirements", () => {
     const tab = read(src("components/projects/ProjectRecordingsTab.tsx"));
     expect(tab).toContain("projects.studio.empty.title");
     expect(tab).toContain("projects.studio.empty.steps");
+    const ru = JSON.parse(read(locale("ru"))) as {
+      projects: { studio: { empty: { steps: string } } };
+    };
+    const en = JSON.parse(read(locale("en"))) as {
+      projects: { studio: { empty: { steps: string } } };
+    };
+    expect(ru.projects.studio.empty.steps).toContain(
+      "если включено «Обновлять столбцы CSV автоматически»",
+    );
+    expect(ru.projects.studio.empty.steps).not.toContain("«Обновить таблицу»");
+    expect(en.projects.studio.empty.steps).toContain(
+      "when “Update CSV columns automatically” is on",
+    );
+    expect(en.projects.studio.empty.steps).not.toContain("Refresh table");
     expect(tab).toContain("projects.studio.empty.dropHint");
     expect(tab).toContain("projects.studio.actions.addWav");
     expect(tab).toContain("onImportWavPaths");
     expect(tab).toContain("useWavDropZone");
-    expect(tab).toContain("projects.studio.actions.refreshTable");
-    expect(tab).toContain("onRefreshTable");
+    expect(tab).toContain("ProjectRecordingsKeybar");
+    expect(tab).toContain("onRefreshTable={onRefreshTable}");
+    const keybar = read(src("components/projects/ProjectRecordingsKeybar.tsx"));
+    expect(keybar).toContain("projects.studio.actions.refreshTable");
+    expect(keybar).toContain("onRefreshTable");
     expect(tab).not.toContain("projects.studio.actions.openCatalog");
     const bar = read(src("components/projects/ProjectsActionsBar.tsx"));
     expect(bar).not.toContain("projects.studio.actions.refreshTable");
@@ -126,6 +156,11 @@ describe("T-2 projects gate · requirements", () => {
     expect(bar).toContain("IconProjectsList");
     expect(read(src("components/projects/ProjectListModal.tsx"))).toContain("ProjectListModal");
     expect(bar).toContain("projects.studio.actions.openFolder");
+    expect(bar).toContain("projects.studio.actions.switchProject");
+    expect(bar).toContain("onSwitchProject");
+    expect(read(src("pages/ProjectsPage.tsx"))).toContain(
+      "onSwitchProject={() => void onOpenExisting()}",
+    );
     expect(bar).not.toContain("projects.studio.actions.openExisting");
     expect(bar).not.toContain("onOpenExisting");
   });
@@ -158,17 +193,29 @@ describe("T-2 projects gate · requirements", () => {
 
   it("7. annotations tab labels masked classes in the UI", () => {
     const tab = read(src("components/projects/ProjectAnnotationsTab.tsx"));
-    expect(tab).toContain("projects.studio.annotations.maskNote");
+    expect(tab).toContain("projects.studio.annotations.emptyCell");
+    expect(tab).not.toContain("maskNote");
     expect(tab).toContain("onAddAnnotations");
     expect(tab).toContain("useAnnotationDropZone");
     expect(tab).toMatch(/v == null/);
     const api = read(src("api/projects/studio.ts"));
     expect(api).toContain("/annotations/import");
     const ru = JSON.parse(read(locale("ru"))) as {
-      projects: { studio: { annotations: { maskNote: string; add: string } } };
+      projects: { studio: { annotations: { emptyCell: string; add: string; empty: string } } };
     };
-    expect(ru.projects.studio.annotations.maskNote).toContain("замаскирован");
+    const en = JSON.parse(read(locale("en"))) as {
+      projects: { studio: { annotations: { emptyCell: string; empty: string } } };
+    };
+    expect(ru.projects.studio.annotations.emptyCell).toContain("Нет значения");
+    expect(ru.projects.studio.annotations.emptyCell).not.toContain("create-label-arrays");
+    expect(en.projects.studio.annotations.emptyCell).toContain("No value");
     expect(ru.projects.studio.annotations.add).toContain("аннотац");
+    expect(ru.projects.studio.annotations.empty).toContain(
+      "копируются в папку annotations/",
+    );
+    expect(en.projects.studio.annotations.empty).toContain(
+      "copied into the annotations/ folder",
+    );
   });
 
   it("8. artifacts tab: files, size, updated, open", () => {
@@ -234,8 +281,14 @@ describe("T-2 projects gate · requirements", () => {
     expect(css).toContain(".ps-project-stage");
     expect(css).not.toContain("max-width: 64rem");
     expect(css).toMatch(/\.ps-wizard-actions\s*\{[^}]*margin-top:\s*auto/s);
+    expect(css).toMatch(/\.ps-wizard \.ps-btn\s*\{[^}]*border-radius:\s*999px/s);
     expect(css).toMatch(/\.ps-wizard\s*\{[^}]*background:\s*var\(--mat-raised\)/s);
     expect(css).toMatch(/\.ps-focus-card-cmd\s*\{[^}]*color:\s*var\(--lcd-accent\)/s);
+    expect(css).not.toMatch(/\.ps-focus-tile-search\s*\{/);
+    expect(css).not.toMatch(/\.ps-focus-tile-train\s*\{/);
+    expect(css).toMatch(/\.ps-focus-plus\s*\{[^}]*color:\s*#ff7eb6/s);
+    expect(css).toMatch(/\.ps-focus-card\.is-full \.ps-focus-card-cmd\s*\{[^}]*margin-right:\s*10\.5rem/s);
+    expect(css).not.toMatch(/\.ps-focus-card\.is-full \.ps-focus-tile\s*\{[^}]*width:\s*3\.15rem/);
     expect(css).not.toMatch(/\.ps-focus-card-cmd\s*\{[^}]*color:\s*var\(--text-muted\)/s);
     const focusCard = css.match(/\.ps-focus-card\s*\{[^}]*\}/s)?.[0] ?? "";
     expect(focusCard).toContain("background: #191a1b");

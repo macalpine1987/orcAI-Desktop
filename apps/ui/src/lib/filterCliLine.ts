@@ -24,8 +24,9 @@ export function buildFilterCliLine(params: FilterCliParams): string {
   const cdl = params.callDurationLimits?.trim();
   if (cdl) parts.push("-cdl", shellQuote(cdl));
   const ls = params.labelSuffix?.trim();
-  if (ls === "") parts.push("-ls", shellQuote(""));
-  else if (ls && ls !== "*") parts.push("-ls", shellQuote(ls));
+  // Empty is not sent: orcAI filter-predictions crashes on `-ls ''`.
+  // `*` is the Click default, so the flag stays off. Predict still allows "".
+  if (ls && ls !== "*") parts.push("-ls", shellQuote(ls));
   const verbosity =
     params.verbosity !== undefined && params.verbosity !== null
       ? Number(params.verbosity)

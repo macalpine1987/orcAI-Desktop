@@ -81,11 +81,14 @@ export function loadPredictSettings(): PredictSettings {
     callDurationLimits: callDurationFilter
       ? String(raw.callDurationLimits ?? "")
       : "",
+    labelSuffix:
+      raw.labelSuffix == null ? "*" : String(raw.labelSuffix).trim(),
   };
 }
 
 export function savePredictSettings(patch: Partial<PredictSettings>): PredictSettings {
   const next = { ...loadPredictSettings(), ...patch };
+  next.labelSuffix = next.labelSuffix.trim();
   saveWorkspace({ predictSettings: next });
   return next;
 }

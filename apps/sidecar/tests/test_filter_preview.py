@@ -13,6 +13,7 @@ from orcai_desktop_sidecar.adapters.filter_preview import (
     preview_filter_predictions,
     strip_label_suffix,
 )
+from orcai_desktop_sidecar.adapters.predict import run_filter_predictions
 
 from _librosa_runtime import require_librosa
 
@@ -23,6 +24,23 @@ def _write_pred(path: Path, rows: str) -> Path:
 
 
 class FilterPreviewTests(unittest.TestCase):
+    def test_empty_suffix_rejected_before_orcai(self) -> None:
+        for suffix in ("", "   ", None):
+            with self.assertRaises(ValueError):
+                preview_filter_predictions(
+                    ["/no/such.txt"],
+                    {"default": [0, None]},
+                    label_suffix=suffix,  # type: ignore[arg-type]
+                )
+            with self.assertRaises(ValueError):
+                run_filter_predictions(
+                    "job",
+                    {
+                        "predicted_labels": "/no/such.txt",
+                        "label_suffix": suffix,
+                    },
+                )
+
     def test_strip_star_suffix(self) -> None:
         self.assertEqual(strip_label_suffix("WHISTLE*", "*"), "WHISTLE")
         self.assertEqual(strip_label_suffix("WHISTLE", "*"), "WHISTLE")

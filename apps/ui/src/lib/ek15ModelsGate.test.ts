@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 import {
   f1BarTone,
   formatModelMba,
+  formatModelMonitor,
   formatModelSizeBytes,
   formatShapeRows,
   formatSpectrogramRows,
   modelOverviewParagraphs,
   modelRowKey,
+  modelTestAwaitingCompat,
 } from "./modelsStudio";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -29,10 +31,12 @@ describe("models studio gate", () => {
     const afterCompat = onUse.slice(onUse.indexOf("checkModelCompatibility"));
     expect(afterCompat).toContain("savePredictSettings");
     expect(afterCompat).toContain('navigate("/predict"');
+    expect(afterCompat).toContain('tab: "run"');
     expect(afterCompat.slice(0, afterCompat.indexOf("savePredictSettings"))).not.toContain(
       "return;",
     );
     const onTest = page.slice(page.indexOf("const onTest"), page.indexOf("const onOpenFolder"));
+    expect(onTest).toContain("if (testAwaitingCompat) return");
     expect(onTest).toContain("if (compatBlocked)");
     expect(onTest).toContain("models.compatBlockedTitle");
     expect(page).toContain("importModelDirectory");
@@ -92,8 +96,9 @@ describe("models studio gate", () => {
     const studio = read("components/ModelsStudio.tsx");
     expect(studio).toContain("jobs-table-body");
     expect(studio).toContain("jobs-table-row-selected");
-    expect(studio).toContain("jobs-action-link");
-    expect(studio).toContain('t("models.select")');
+    expect(studio).not.toContain("jobs-action-link");
+    expect(studio).not.toContain('t("models.select")');
+    expect(studio).toContain('t("models.use")');
     expect(studio).toContain("onFinetune");
     expect(studio).not.toContain("formatSpectrogramRows");
     expect(studio).not.toContain("spectrogramParams");
@@ -101,6 +106,8 @@ describe("models studio gate", () => {
     expect(studio).not.toContain("inputShape");
     expect(studio).toContain("models-class-f1");
     expect(studio).toContain("formatModelMba(f1)");
+    expect(studio).toContain('t("models.colMonitor")');
+    expect(studio).toContain("formatModelMonitor(m.monitor, m.monitor_value)");
     expect(studio).not.toContain("models-class-metrics");
     expect(studio).not.toContain("totalShort");
     expect(studio).toContain("openFolderBuiltinHint");
@@ -115,6 +122,13 @@ describe("models studio gate", () => {
     );
     expect(useBtn).toContain("disabled={busy}");
     expect(useBtn).not.toContain("compatBlocked");
+    expect(useBtn).not.toContain("testAwaitingCompat");
+    const testBtn = studio.slice(
+      studio.indexOf("onClick={onTest}"),
+      studio.indexOf("models.openFolder"),
+    );
+    expect(testBtn).toContain("testAwaitingCompat");
+    expect(testBtn).toContain("compatBlocked");
     expect(studio).toMatch(
       /models-card-actions[\s\S]*?ps-btn ps-btn-primary[\s\S]*?className="ps-btn"/,
     );
@@ -124,6 +138,9 @@ describe("models studio gate", () => {
     expect(css).toContain("--m16-table-rim-outer");
     expect(css).toContain("models-table-body");
     expect(css).toContain("--models-table-visible-rows: 5");
+    expect(css).toMatch(
+      /\.models-card-actions \.ps-btn\s*\{[^}]*border-radius:\s*999px/s,
+    );
     expect(css).toContain(".models-card");
     expect(css).toMatch(/\.models-card\s*\{[^}]*background:\s*#191a1b/s);
     expect(css).toMatch(/\.models-desc-panel\s*\{[^}]*background:\s*#191a1b/s);
@@ -134,6 +151,12 @@ describe("models studio gate", () => {
 
   it("ModelsStudio header matches m15 toolbar layout", () => {
     const studio = read("components/ModelsStudio.tsx");
+    expect(studio).toContain("models-page-subtitle");
+    const css = read("styles/models-studio.css");
+    expect(css).toMatch(/\.models-page-title\s*\{[^}]*font-size:\s*1\.5rem/s);
+    expect(css).toMatch(
+      /\.models-page-subtitle\s*\{[^}]*font-size:\s*0\.875rem/s,
+    );
     expect(studio).toContain("models-page-toolbar");
     expect(studio).toContain('t("models.import")');
     expect(studio).toContain('t("models.export")');
@@ -142,6 +165,7 @@ describe("models studio gate", () => {
     );
     expect(studio).toContain("IconFolder");
     expect(studio).toContain("IconExport");
+    expect(css).not.toContain(".models-work-panel .models-page-toolbar-actions.predict-tabs-m03");
     expect(studio).not.toContain("IconTrain");
     expect(studio).toContain("builtinKeepNote");
     expect(studio).toContain("exportBuiltinBlocked");
@@ -188,7 +212,7 @@ describe("models studio gate", () => {
     expect(ruModels.compatBlocked).not.toContain("Назначение заблокировано");
     expect(ruModels.compatBlockedTitle.toLowerCase()).toContain("тест");
     expect(ruModels.compatCheckNote).toContain("Тест");
-    expect(enModels.compatBlocked).toContain("Recognition");
+    expect(enModels.compatBlocked).toContain("Predictions");
     expect(enModels.compatBlocked).toContain("Test");
     expect(enModels.compatBlocked).not.toContain("Assignment blocked");
     expect(enModels.compatBlockedTitle).toContain("Test");
@@ -197,17 +221,25 @@ describe("models studio gate", () => {
     expect(ru.models.builtinDesc["orcai-nor-v1"]).toMatch(/30\s*эпох/i);
     expect(en.models.builtinDesc["orcai-nor-v1"].toLowerCase()).toContain("orcai-isl-v1");
     expect(en.models.builtinDesc["orcai-nor-v1"]).toMatch(/30\s*epochs/i);
-    expect((ru.models as { trainedProjectDesc: string }).trainedProjectDesc).toBe(
-      "обучена в этом проекте ({{count}} классов).",
+    expect((ru.models as { trainedProjectDesc_one: string }).trainedProjectDesc_one).toBe(
+      "обучена в этом проекте ({{count}} класс).",
     );
-    expect((en.models as { trainedProjectDesc: string }).trainedProjectDesc).toBe(
+    expect((en.models as { trainedProjectDesc_other: string }).trainedProjectDesc_other).toBe(
       "trained in this project ({{count}} classes).",
     );
+    expect((ru.models as { colMonitor: string }).colMonitor).toBe(
+      "Метрика мониторинга",
+    );
+    expect((en.models as { colMonitor: string }).colMonitor).toBe("Monitor metric");
   });
 
   it("helpers format MBA / size / F1 tone / spectro / shape", () => {
     expect(formatModelMba(0.8421)).toBe("0.842");
     expect(formatModelMba(null)).toBe("—");
+    expect(formatModelMonitor("val_MBA", 0.81)).toBe("val_MBA 0.810");
+    expect(formatModelMonitor("val_loss", 0.4)).toBe("val_loss 0.400");
+    expect(formatModelMonitor("val_loss", null)).toBe("val_loss");
+    expect(formatModelMonitor(null, null)).toBe("—");
     expect(formatModelSizeBytes(10 * 1024 * 1024, "en")).toMatch(/MB/);
     expect(f1BarTone(0.91)).toBe("ok");
     expect(f1BarTone(0.58)).toBe("mid");
@@ -259,5 +291,14 @@ describe("models studio gate", () => {
     expect(trainedParas[0].toLowerCase()).not.toContain("threshold");
     const builtinParas = modelOverviewParagraphs(builtin, null, t);
     expect(builtinParas).toEqual(["orcai-nor-v1 — nor body about orcai-isl-v1"]);
+  });
+
+  it("Test waits for this row's compatibility, not the previous one", () => {
+    expect(modelTestAwaitingCompat("trained", null, "proj::a")).toBe(true);
+    expect(modelTestAwaitingCompat("trained", "proj::a", "proj::b")).toBe(true);
+    expect(modelTestAwaitingCompat("trained", "proj::a", "other::a")).toBe(true);
+    expect(modelTestAwaitingCompat("trained", "proj::a", "proj::a")).toBe(false);
+    expect(modelTestAwaitingCompat("builtin", null, "proj::builtin")).toBe(false);
+    expect(modelTestAwaitingCompat("trained", null, "")).toBe(false);
   });
 });

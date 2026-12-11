@@ -34,4 +34,6 @@ def resolve_update_table_path(
         return None
     if raw is True:
         return output_path if output_path.is_file() else None
+    if isinstance(raw, str) and not raw.strip():
+        return None
     return Path(raw)

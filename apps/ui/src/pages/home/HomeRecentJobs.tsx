@@ -43,6 +43,35 @@ function JobStatusPill({ status }: { status: JobRecord["status"] }) {
   );
 }
 
+function measuredRecentJobsChrome(panel: HTMLElement): {
+  rowHeightPx?: number;
+  headHeightPx?: number;
+  rowSlackPx?: number;
+} {
+  const head = panel.querySelector("thead");
+  const rows = panel.querySelectorAll("tbody tr");
+  const headHeightPx =
+    head instanceof HTMLElement && head.offsetHeight > 0
+      ? head.offsetHeight
+      : undefined;
+  const first = rows[0];
+  const second = rows[1];
+  let rowHeightPx: number | undefined;
+  let rowSlackPx: number | undefined;
+  if (first instanceof HTMLElement && second instanceof HTMLElement) {
+    const pitch = second.offsetTop - first.offsetTop;
+    if (pitch > 0) {
+      rowHeightPx = pitch;
+      const inner = first.offsetHeight;
+      if (inner > 0 && pitch > inner) rowSlackPx = pitch - inner;
+    }
+  }
+  if (rowHeightPx == null && first instanceof HTMLElement && first.offsetHeight > 0) {
+    rowHeightPx = first.offsetHeight;
+  }
+  return { rowHeightPx, headHeightPx, rowSlackPx };
+}
+
 export function HomeRecentJobs() {
   const { t } = useTranslation();
   const { online, engineReady } = useSidecarStatus();
@@ -57,11 +86,13 @@ export function HomeRecentJobs() {
     if (!panel) return;
 
     const update = () => {
+      const chrome = measuredRecentJobsChrome(panel);
       setVisibleLimit(
         homeRecentJobsVisibleCount({
           panelHeightPx: panel.clientHeight,
           dockCollapsed: defaultDockCollapsed,
           jobCount: jobs.length,
+          ...chrome,
         }),
       );
     };
@@ -70,7 +101,8 @@ export function HomeRecentJobs() {
     const ro = new ResizeObserver(() => update());
     ro.observe(panel);
     return () => ro.disconnect();
-  }, [defaultDockCollapsed, jobs.length]);
+    // visibleLimit: the table mounts after the first count, then row height is real.
+  }, [defaultDockCollapsed, jobs.length, visibleLimit]);
 
   const recent = jobs.slice(0, Math.min(visibleLimit, HOME_RECENT_JOBS_LIMIT));
   const allJobsEnabled = engineReady && hasActiveProject(workspace);

@@ -177,6 +177,10 @@ describe("T-4 predict analysis gate · requirements", () => {
     expect(ru.spectrogram.detections.colDurationHeader).toBe("Длительность");
     expect(ru.spectrogram.detections.colClassHeader).toBe("Класс");
     expect(ru.spectrogram.detections.colConfidenceHeader).toBe("Вероятность");
+    expect(table).toContain("analysis-detections-class");
+    const css = read(src("styles/analysis-lab-jobs.css"));
+    expect(css).toContain(".predict-results-studio .analysis-detections-class");
+    expect(css).not.toContain("padding-left: calc(12px + 0.55rem + 0.4rem)");
   });
 
   it("6. expanded dock uses cqh; spectrogram/table stay capped (Т-4 console)", () => {
@@ -222,6 +226,31 @@ describe("T-4 predict analysis gate · requirements", () => {
     expect(ru.nav.results).toBe("Результаты");
     expect(en.nav.results).toBe("Results");
     expect(ru.pages.results.title).toBe("Результаты");
+  });
+
+  it("7a. whole-file detection count under the table is LCD green", () => {
+    const css = readAnalysisLabCss();
+    expect(css).toMatch(
+      /\.predict-results-studio \.analysis-detections-footer-primary\s*\{[^}]*color:\s*var\(--lcd-accent,\s*#7dffa3\)/s,
+    );
+    const footer = read(src("components/spectrogram/DetectionsTableFooter.tsx"));
+    expect(footer).toContain("footerFileShown");
+    expect(footer).toContain("analysis-detections-footer-primary");
+  });
+
+  it("7c. a ready Analysis tab pulses the label, not the capsule", () => {
+    const css = read(src("styles/predict-params.css"));
+    const hint = css.slice(css.indexOf(".predict-tab.predict-tab--hint"));
+    expect(hint.startsWith(".predict-tab.predict-tab--hint")).toBe(true);
+    const rule = hint.slice(0, hint.indexOf("}"));
+    expect(rule).toContain(".predict-tab-label");
+    expect(rule).toContain("predict-tab-hint-text-pulse");
+    expect(rule).not.toContain("background:");
+    expect(rule).not.toContain("box-shadow");
+    const frames = css.slice(css.indexOf("@keyframes predict-tab-hint-text-pulse"));
+    expect(frames.slice(0, 220)).toContain("color:");
+    expect(frames.slice(0, 220)).not.toContain("box-shadow");
+    expect(read(src("components/PredictTabs.tsx"))).toContain("predict-tab-label");
   });
 
   it("7b. QA-08: single analysis-spectrogram-studio-host (panel only, not pane wrap)", () => {

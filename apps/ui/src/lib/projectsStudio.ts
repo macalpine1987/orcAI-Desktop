@@ -74,14 +74,24 @@ export function totalDurationSec(rows: ProjectTableRow[]): number {
   return rows.reduce((acc, row) => acc + (row.duration_sec ?? 0), 0);
 }
 
-/** `4.6 h`-style total for the project header; falls back to minutes. */
+/** Duration of recordings whose WAV is still on disk. Matches the WAV count. */
+export function presentRecordingDurationSec(rows: ProjectTableRow[]): number {
+  return totalDurationSec(rows.filter((row) => row.wav_exists));
+}
+
+/** `4.6 h` / `2 min` / `12 s` for the project header. */
 export function formatTotalHours(sec: number, t: TFunction): string | null {
   if (!Number.isFinite(sec) || sec <= 0) return null;
+  if (sec < 60) {
+    return t("projects.studio.durationSeconds", {
+      value: Math.max(1, Math.round(sec)),
+    });
+  }
   const hours = sec / 3600;
   if (hours >= 1) {
     return t("projects.studio.durationHours", { value: hours.toFixed(1) });
   }
-  return t("projects.studio.durationMinutes", { value: Math.max(1, Math.round(sec / 60)) });
+  return t("projects.studio.durationMinutes", { value: Math.round(sec / 60) });
 }
 
 /** `23:12` / `1:02:03` per-row duration (m02 column «Длит.»). */
@@ -127,17 +137,10 @@ export function formatShortDateTime(
   return `${dd}.${mm} ${time}`;
 }
 
-/** «7 (по параметрам)» / «6 (разметка)» — header metric «Классы». */
-export function classesCountLabel(
-  calls: string[],
-  hasAnnotations: boolean,
-  t: TFunction,
-): string {
+/** Class count in the project capsule. Source words are not shown. */
+export function classesCountLabel(calls: string[]): string {
   if (calls.length === 0) return "—";
-  const source = hasAnnotations
-    ? t("projects.studio.classesFromAnnotations")
-    : t("projects.studio.classesFromParameters");
-  return `${calls.length} (${source})`;
+  return String(calls.length);
 }
 
 export {

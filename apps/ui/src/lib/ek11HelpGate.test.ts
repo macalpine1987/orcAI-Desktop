@@ -39,11 +39,15 @@ describe("T-16 help studio gate · / m18–m22 / m38", () => {
     expect(page).not.toContain("HelpAboutDesktopPanel");
     expect(page).not.toContain("HelpThirdPartyPanel");
     expect(page).not.toContain("PageHelpButton");
+    expect(page).toContain("help-tabs-capsule");
     expect(page).toContain("predict-tabs-m03");
     expect(page).toContain("predict-tab");
     expect(page).toContain('aria-current={tab === id ? "page" : undefined}');
     const css = read("styles/help-studio.css");
     expect(css).toContain("--m16-chrome-border: var(--border)");
+    expect(css).toMatch(
+      /\.help-work-panel \.help-tabs-capsule\.predict-tabs-m03\s*\{[^}]*border-radius:\s*999px/s,
+    );
     expect(css).toMatch(
       /\.help-work-panel\.studio-panel \{[\s\S]*border: 1px solid var\(--m16-chrome-border/,
     );

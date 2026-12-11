@@ -61,13 +61,18 @@ def _projects_import_recordings_sync(
     from orcai_desktop_sidecar.jobs import JobStatus, set_status
     from orcai_desktop_sidecar.project_registry import get_project
 
-    if not get_project(project_id):
+    project = get_project(project_id)
+    if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
     try:
         job = create_job(
             "import-audio",
-            {"project_id": project_id, "paths": body.paths},
+            {
+                "project_id": project_id,
+                "project_dir": project["path"],
+                "paths": body.paths,
+            },
         )
         append_log(job.id, f"Queued import of {len(body.paths)} file(s)")
         set_status(job.id, JobStatus.RUNNING)
@@ -98,7 +103,7 @@ def projects_delete_recordings_impl(
             detail="Provide filenames or set delete_all=true",
         )
     try:
-        return delete_recordings(
+        result = delete_recordings(
             project_id,
             filenames=body.filenames or None,
             delete_all=body.delete_all,
@@ -107,6 +112,33 @@ def projects_delete_recordings_impl(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    removed = result.get("removed_tables") or []
+    if removed:
+        result["job"] = _table_removed_notice_job(project_id)
+    return result
+
+def _table_removed_notice_job(project_id: str) -> dict[str, Any]:
+    """One console line when the last WAV delete drops recording_table.csv."""
+    from orcai_desktop_sidecar.jobs import (
+        JobStatus,
+        append_log,
+        create_job,
+        job_to_dict,
+        set_progress,
+        set_status,
+    )
+    from orcai_desktop_sidecar.project_registry import get_project
+
+    project = get_project(project_id)
+    params: dict[str, Any] = {"removed_table": True, "project_id": project_id}
+    if project and project.get("path"):
+        params["project_dir"] = project["path"]
+    job = create_job("create-recording-table", params)
+    append_log(job.id, "recording_table.csv removed")
+    set_progress(job.id, 1.0)
+    set_status(job.id, JobStatus.COMPLETED)
+    live = get_job(job.id) or job
+    return job_to_dict(live)
 
 @router.post("/v1/projects/{project_id}/recordings/delete")
 async def projects_delete_recordings_post(

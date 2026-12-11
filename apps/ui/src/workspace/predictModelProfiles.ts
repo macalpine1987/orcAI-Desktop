@@ -292,11 +292,6 @@ export function deleteModelProfile(
   return profiles.filter((p) => p.id !== id);
 }
 
-/** @deprecated Legacy built-in profile removed; kept for migration only. */
-export function isDefaultModelProfile(id: string): boolean {
-  return id === DEFAULT_MODEL_PROFILE_ID;
-}
-
 export function renameModelProfile(
   profiles: ModelProfile[],
   id: string,

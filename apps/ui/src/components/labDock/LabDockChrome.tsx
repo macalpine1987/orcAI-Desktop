@@ -82,7 +82,7 @@ function DockTabBar({
   const tab = lab?.dockTab ?? "log";
 
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <div className="lab-dock-tab-row flex shrink-0 items-center gap-1.5">
         {TABS.map((id) => (
           <button

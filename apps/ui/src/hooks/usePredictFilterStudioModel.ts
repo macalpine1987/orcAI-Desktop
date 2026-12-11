@@ -142,10 +142,17 @@ export function usePredictFilterStudioModel({
     };
   }, [limitsPath]);
 
+  const suffixMissing = labelSuffix.trim() === "";
+
   useEffect(() => {
     if (previewPaths.length === 0) {
       setPreview(EMPTY_PREVIEW);
       setPreviewError(null);
+      return;
+    }
+    if (suffixMissing) {
+      setPreview(EMPTY_PREVIEW);
+      setPreviewError(t("predict.filterStudio.labelSuffixRequired"));
       return;
     }
     let cancelled = false;
@@ -172,7 +179,7 @@ export function usePredictFilterStudioModel({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [previewPaths, limits, labelSuffix, t]);
+  }, [previewPaths, limits, labelSuffix, suffixMissing, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -244,6 +251,10 @@ export function usePredictFilterStudioModel({
   const onApplyClick = async () => {
     const dest = activeLimitsPath || limitsPath;
     if (!dest || previewPaths.length === 0) return;
+    if (suffixMissing) {
+      setPreviewError(t("predict.filterStudio.labelSuffixRequired"));
+      return;
+    }
     if (limitsHaveInvertedPairs(limits)) {
       setPreviewError(t("predict.filterStudio.durationMinGtMax"));
       return;
@@ -294,12 +305,14 @@ export function usePredictFilterStudioModel({
     filterSettings.overwrite ||
     filteredOnDisk ||
     Boolean(activeSource && filterNeedsOverwrite(activeSource.file));
-  const commandLine = buildFilterCliLine({
-    predictedLabels: activePredictedPath,
-    overwrite: cliOverwrite,
-    callDurationLimits: activeLimitsPath || limitsPath,
-    labelSuffix,
-  });
+  const commandLine = suffixMissing
+    ? ""
+    : buildFilterCliLine({
+        predictedLabels: activePredictedPath,
+        overwrite: cliOverwrite,
+        callDurationLimits: activeLimitsPath || limitsPath,
+        labelSuffix,
+      });
   const onCopyCli = async () => {
     if (!commandLine.trim() || busy) return;
     const ok = await copyText(commandLine);
@@ -359,6 +372,7 @@ export function usePredictFilterStudioModel({
     hist,
     noOp,
     commandLine,
+    suffixMissing,
     cliCopied,
     publicationNote,
     setBound,

@@ -7,7 +7,6 @@ import {
 } from "../lib/interfaceSettings";
 import {
   setLiveLogVerbosity,
-  setLiveLargeWavOptimize,
   type LogVerbosity,
 } from "../lib/integrationSettings";
 import { savePredictSettings } from "../workspace/predictSettings";
@@ -30,7 +29,6 @@ import { hydrateFromStored } from "./preferencesHydration";
 
 type ControllersArgs = {
   notifySaved: (message?: string) => void;
-  showSpectrogram: boolean;
   setThemeState: Dispatch<SetStateAction<Theme>>;
   setLocaleState: Dispatch<SetStateAction<AppLocale>>;
   setLocaleManualState: Dispatch<SetStateAction<boolean>>;
@@ -45,7 +43,6 @@ type ControllersArgs = {
   setProjectsRootState: Dispatch<SetStateAction<string>>;
   setSpectrogramCacheDirState: Dispatch<SetStateAction<string>>;
   setJobLogsDirState: Dispatch<SetStateAction<string>>;
-  setLargeWavOptimizeState: Dispatch<SetStateAction<boolean>>;
   setShowSpectrogramState: Dispatch<SetStateAction<boolean>>;
 };
 
@@ -54,7 +51,6 @@ export function usePreferencesControllers(args: ControllersArgs) {
   const { t } = useTranslation();
   const {
     notifySaved,
-    showSpectrogram,
     setThemeState,
     setLocaleState,
     setLocaleManualState,
@@ -69,7 +65,6 @@ export function usePreferencesControllers(args: ControllersArgs) {
     setProjectsRootState,
     setSpectrogramCacheDirState,
     setJobLogsDirState,
-    setLargeWavOptimizeState,
     setShowSpectrogramState,
   } = args;
 
@@ -201,37 +196,14 @@ export function usePreferencesControllers(args: ControllersArgs) {
     [notifySaved, setJobLogsDirState],
   );
 
-  const setLargeWavOptimize = useCallback(
-    (enabled: boolean) => {
-      // No spectrogram tiles in table-hero — ignore enable requests.
-      if (enabled && !showSpectrogram) return;
-      setLargeWavOptimizeState(enabled);
-      setLiveLargeWavOptimize(enabled);
-      void saveStoredPreferences({ largeWavOptimize: enabled }).then(() =>
-        notifySaved(),
-      );
-    },
-    [notifySaved, setLargeWavOptimizeState, showSpectrogram],
-  );
-
   const setShowSpectrogram = useCallback(
     (enabled: boolean) => {
       setShowSpectrogramState(enabled);
-      // Long-WAV optimize only applies to spectrogram tiles — force off with table-hero.
-      if (!enabled) {
-        setLargeWavOptimizeState(false);
-        setLiveLargeWavOptimize(false);
-        void saveStoredPreferences({
-          showSpectrogram: false,
-          largeWavOptimize: false,
-        }).then(() => notifySaved());
-        return;
-      }
-      void saveStoredPreferences({ showSpectrogram: true }).then(() =>
+      void saveStoredPreferences({ showSpectrogram: enabled }).then(() =>
         notifySaved(),
       );
     },
-    [notifySaved, setLargeWavOptimizeState, setShowSpectrogramState],
+    [notifySaved, setShowSpectrogramState],
   );
 
   const resetToFactoryDefaults = useCallback(async () => {
@@ -253,10 +225,8 @@ export function usePreferencesControllers(args: ControllersArgs) {
     setProjectsRootState("");
     setSpectrogramCacheDirState("");
     setJobLogsDirState("");
-    setLargeWavOptimizeState(false);
     setShowSpectrogramState(true);
     setLiveLogVerbosity(h.logVerbosity);
-    setLiveLargeWavOptimize(false);
     await setAppLocale(DEFAULT_LOCALE, { manual: false });
     await saveStoredPreferences({
       theme,
@@ -283,7 +253,6 @@ export function usePreferencesControllers(args: ControllersArgs) {
     setDataHealthBannerEnabledState,
     setDefaultDockCollapsedState,
     setJobLogsDirState,
-    setLargeWavOptimizeState,
     setLaunchFullscreenState,
     setLocaleManualState,
     setLocaleState,
@@ -311,7 +280,6 @@ export function usePreferencesControllers(args: ControllersArgs) {
     setProjectsRoot,
     setSpectrogramCacheDir,
     setJobLogsDir,
-    setLargeWavOptimize,
     setShowSpectrogram,
     resetToFactoryDefaults,
   };

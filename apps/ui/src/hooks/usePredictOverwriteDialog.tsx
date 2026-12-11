@@ -98,11 +98,11 @@ export function usePredictOverwriteDialog() {
                 {prompt.labelPath}
               </p>
             ) : null}
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <div className="modal-dialog-actions">
               <button
                 type="button"
                 onClick={() => close(false)}
-                className="rounded border border-border px-3 py-1.5 text-sm hover:bg-muted"
+                className="ps-btn"
               >
                 {prompt.kind === "file"
                   ? t("predict.overwriteConflict.skip")
@@ -112,7 +112,7 @@ export function usePredictOverwriteDialog() {
                 type="button"
                 autoFocus
                 onClick={() => close(true)}
-                className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90"
+                className="ps-btn ps-btn-primary"
               >
                 {t("predict.overwriteConflict.overwrite")}
               </button>

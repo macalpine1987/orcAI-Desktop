@@ -54,7 +54,10 @@ def recording_table_path(project_dir: Path) -> Path:
 
 
 def discover_recording_table_paths(project_dir: Path) -> list[Path]:
-    """All recording_table.csv files under a project (canonical, legacy, nested)."""
+    """Canonical ``recording_table.csv`` and the legacy file in ``recordings/``.
+
+    A same-named CSV elsewhere in the project (an export, a copy) is left alone.
+    """
     root = project_dir.resolve()
     seen: set[Path] = set()
     ordered: list[Path] = []
@@ -67,13 +70,7 @@ def discover_recording_table_paths(project_dir: Path) -> list[Path]:
         ordered.append(path)
 
     add(recording_table_path(root))
-    rec = recordings_dir(root)
-    add(rec / TABLE_FILENAME)
-    if root.is_dir():
-        for path in root.rglob(TABLE_FILENAME):
-            if _rel_is_hidden(path, root):
-                continue
-            add(path)
+    add(recordings_dir(root) / TABLE_FILENAME)
     return ordered
 
 

@@ -14,6 +14,10 @@ export type OrcaiModel = {
   calls?: string[];
   class_count?: number;
   val_mba?: number | null;
+  /** ``model.monitor`` from this model's parameter file, or ``val_MBA`` when that series is the history default. */
+  monitor?: string | null;
+  /** Best checkpoint value of ``monitor``. Loss metrics use the minimum; other scores use the maximum. */
+  monitor_value?: number | null;
   size_bytes?: number | null;
   trained_at?: string | null;
   display_path?: string;

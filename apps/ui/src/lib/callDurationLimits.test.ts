@@ -91,9 +91,26 @@ describe("callDurationLimits", () => {
     const override = collapseNoOpClassLimits({
       default: [0.1, null],
       WHISTLE: [0, null],
+      BR: [0.4, null],
     });
-    expect(override.WHISTLE).toEqual([0, null]);
-    expect(serializeLimitsJson(override)).toContain("WHISTLE");
+    expect(override.WHISTLE).toBeUndefined();
+    expect(override.BR).toEqual([0.4, null]);
+    expect(override.default).toEqual([0.1, null]);
+    const saved = serializeLimitsJson(override);
+    expect(saved).not.toContain("WHISTLE");
+    expect(saved).toContain("BR");
+  });
+
+  it("does not invent a default row and drops a negative bound", () => {
+    const sparse = parseLimitsJson(JSON.stringify({ BR: [0.4, null] }));
+    expect(sparse.default).toBeUndefined();
+    expect(serializeLimitsJson(sparse)).not.toContain("default");
+    const oneSided = parseLimitsJson(JSON.stringify({ BR: [0.3] }));
+    expect(oneSided.BR).toEqual([0.3, null]);
+    expect(parseLimitsJson(JSON.stringify({ default: [-1, 5] })).default).toEqual([
+      null,
+      5,
+    ]);
   });
 
   it("builds *_predicted_filtered.txt next to the source", () => {

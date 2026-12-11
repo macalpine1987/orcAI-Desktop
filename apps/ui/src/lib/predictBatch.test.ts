@@ -5,6 +5,7 @@ import {
   countPredictRunnable,
   filterNeedsOverwrite,
   isCsvPredictSelectionSubset,
+  pendingStemsOutsideTable,
   matchPredictBatchResultToQueueFile,
   parsePredictFileLogLine,
   predictBatchProgressUnits,
@@ -77,6 +78,13 @@ describe("predictBatch", () => {
         error: "boom",
       }),
     ).toBe(false);
+    expect(
+      predictFileNeedsOverwrite({
+        ...q.files[0]!,
+        status: "pending",
+        filteredPath: "/proj/a_predicted_filtered.txt",
+      }),
+    ).toBe(true);
   });
 
   it("predictFilesToRun excludes running files", () => {
@@ -146,6 +154,18 @@ describe("predictBatch", () => {
         ],
       }),
     ).toBe("/proj/recording_table.csv");
+    const outside = [
+      ...pending,
+      { ...pending[0]!, name: "z.wav", path: "/proj/z.wav" },
+    ];
+    expect(pendingStemsOutsideTable(outside, rows)).toBe(true);
+    expect(isCsvPredictSelectionSubset(outside, rows)).toBe(false);
+    expect(
+      canUseCsvPredictBatch(outside, "/proj/recording_table.csv", rows),
+    ).toBe(false);
+    expect(
+      canUseCsvPredictBatch(pending, "/proj/recording_table.csv", rows),
+    ).toBe(true);
   });
 
   it("predictRecordingStem strips .wav", () => {
@@ -161,6 +181,9 @@ describe("predictBatch", () => {
         "[predict-file] 2/3 b",
       ]),
     ).toEqual({ current: 2, total: 3, stem: "b" });
+    expect(
+      parsePredictFileLogLine(["[predict-file] 2/5 Orca 01"]),
+    ).toEqual({ current: 2, total: 5, stem: "Orca 01" });
   });
 
   it("predictBatchProgressUnits gives half-credit for the in-flight file", () => {
@@ -176,11 +199,27 @@ describe("predictBatch", () => {
       pending,
       { current: 2, total: 2, stem: "b" },
       (f) => `${f.path}.pred`,
+      () => true,
     );
     expect(patches).toEqual([
       { name: "a.wav", status: "done", labelPath: "/proj/a.wav.pred" },
       { name: "b.wav", status: "running" },
     ]);
+    expect(
+      predictFileQueuePatchesFromLog(
+        pending,
+        { current: 2, total: 2, stem: "b" },
+        (f) => `${f.path}.pred`,
+      ),
+    ).toEqual([{ name: "b.wav", status: "running" }]);
+    expect(
+      predictFileQueuePatchesFromLog(
+        pending,
+        { current: 2, total: 2, stem: "b" },
+        (f) => `${f.path}.pred`,
+        () => false,
+      ),
+    ).toEqual([{ name: "b.wav", status: "running" }]);
   });
 
   it("matchPredictBatchResultToQueueFile matches by stem", () => {

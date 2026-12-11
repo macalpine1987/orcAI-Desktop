@@ -66,17 +66,18 @@
 
 .tm-title {
   margin: 0;
-  font-size: 1.35rem;
-  font-weight: 650;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 2rem;
   letter-spacing: -0.01em;
   color: #f0f1f3;
 }
 
 .tm-subtitle {
-  margin: 0;
+  margin: 0.5rem 0 0;
   max-width: 42rem;
-  font-size: 0.8125rem;
-  line-height: 1.45;
+  font-size: 0.875rem;
+  line-height: 1.625;
   color: #8b9198;
 }
 
@@ -566,11 +567,14 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 7px;
+  box-sizing: border-box;
+  min-height: var(--ctrl-h, 2rem);
+  border-radius: 999px;
   font-size: 0.84rem;
   font-weight: 650;
-  padding: 0.58rem 0.75rem;
+  padding: 0.58rem 0.85rem;
   cursor: pointer;
+  line-height: 1;
 }
 
 .tm-btn:disabled {
@@ -579,24 +583,29 @@
 }
 
 .tm-btn-stop {
-  border: 1px solid #6e1a1a;
-  background: #8b1e1e;
-  color: #fff;
+  border: 1px solid rgb(214 69 69 / 0.55);
+  background: linear-gradient(180deg, #2a1c1c 0%, #1a1212 100%);
+  color: #e8a0a0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
 .tm-btn-stop:hover:not(:disabled) {
-  background: #a02424;
+  border-color: rgb(214 69 69 / 0.75);
+  background: linear-gradient(180deg, #3a2222 0%, #241616 100%);
+  color: #f0b4b4;
 }
 
 .tm-btn-folder {
   border: 1px solid #3a3c40;
-  background: #1c1e20;
-  color: #e8eaed;
+  background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+  color: #a8a9ab;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 
 .tm-btn-folder:hover:not(:disabled) {
-  border-color: #5a5c60;
-  background: #242628;
+  border-color: #4a4b4e;
+  background: linear-gradient(180deg, #2a2b2d 0%, #1e1f20 100%);
+  color: #d8d9db;
 }
 
 /*

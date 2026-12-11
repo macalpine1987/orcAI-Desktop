@@ -107,7 +107,7 @@ def inspect_train_monitor(
     n_batch = int(model.get("n_batch_train") or 0)
     early_pat = int(model.get("EarlyStopping_patience") or model.get("early_stopping_patience") or 10)
     reduce_pat = int(
-        model.get("ReduceLROnPlateau_patience") or model.get("reduce_lr_patience") or 5
+        model.get("ReduceLROnPlateau_patience") or model.get("reduce_lr_patience") or 3
     )
     train_job = _latest_train_job(jobs or [], project_dir)
     compression = _resolve_compression(
@@ -122,14 +122,16 @@ def inspect_train_monitor(
     model_dir = _model_dir_from_job(train_job, parameter, project_dir)
     live = read_live_state(model_dir)
     active_job_id = str(train_job.get("id") or "") if train_job else None
-    # Retrain in the same model_dir: ignore stale live from a previous job_id.
+    # Ignore live state written for a different job, including a run that
+    # failed or was cancelled before this process installed the fit hook.
+    dropped_foreign_live = False
     if (
-        job_status in ("running", "pending")
-        and active_job_id
+        active_job_id
         and live
         and str(live.get("job_id") or "") != active_job_id
     ):
         live = None
+        dropped_foreign_live = True
     file_hist = _history_from_file(model_dir)
     history = _merge_history(
         live,
@@ -137,6 +139,8 @@ def inspect_train_monitor(
         active_job_id=active_job_id,
         job_status=job_status,
     )
+    if dropped_foreign_live and job_status in ("failed", "cancelled"):
+        history = {}
 
     live_epoch = int(live.get("epoch") or 0) if live else 0
     live_epochs = int(live.get("epochs") or epochs) if live else epochs
@@ -247,11 +251,11 @@ def inspect_train_monitor(
     elif hist_epoch > 0:
         phase = "done"
 
-    # Freeze clocks when not running — do not advertise a stale ETA.
-    if phase not in ("running", "queued"):
-        remaining = (
-            (0.0 if elapsed else None) if phase in ("done", "error", "cancelled") else None
-        )
+    # Freeze clocks when not running. Stop and failure show no remaining time.
+    if phase == "done":
+        remaining = 0.0 if elapsed else None
+    elif phase not in ("running", "queued"):
+        remaining = None
 
     job_error: str | None = None
     if train_job and job_status == "failed":

@@ -17,6 +17,7 @@
 .projects-panel-body--wizard,
 .ps-project-stage-body,
 .ps-table-wrap,
+.results-class-chart,
 .pp-params-scroll,
 .predict-panel-body,
 .predict-results-studio,
@@ -54,6 +55,7 @@
 .projects-panel-body--wizard::-webkit-scrollbar,
 .ps-project-stage-body::-webkit-scrollbar,
 .ps-table-wrap::-webkit-scrollbar,
+.results-class-chart::-webkit-scrollbar,
 .pp-params-scroll::-webkit-scrollbar,
 .predict-panel-body::-webkit-scrollbar,
 .predict-results-studio::-webkit-scrollbar,
@@ -91,6 +93,7 @@
 .projects-panel-body--wizard::-webkit-scrollbar-track,
 .ps-project-stage-body::-webkit-scrollbar-track,
 .ps-table-wrap::-webkit-scrollbar-track,
+.results-class-chart::-webkit-scrollbar-track,
 .pp-params-scroll::-webkit-scrollbar-track,
 .predict-panel-body::-webkit-scrollbar-track,
 .predict-results-studio::-webkit-scrollbar-track,
@@ -132,6 +135,7 @@
 .projects-panel-body--wizard::-webkit-scrollbar-thumb,
 .ps-project-stage-body::-webkit-scrollbar-thumb,
 .ps-table-wrap::-webkit-scrollbar-thumb,
+.results-class-chart::-webkit-scrollbar-thumb,
 .pp-params-scroll::-webkit-scrollbar-thumb,
 .predict-panel-body::-webkit-scrollbar-thumb,
 .predict-results-studio::-webkit-scrollbar-thumb,
@@ -173,6 +177,7 @@
 .projects-panel-body--wizard::-webkit-scrollbar-thumb:hover,
 .ps-project-stage-body::-webkit-scrollbar-thumb:hover,
 .ps-table-wrap::-webkit-scrollbar-thumb:hover,
+.results-class-chart::-webkit-scrollbar-thumb:hover,
 .pp-params-scroll::-webkit-scrollbar-thumb:hover,
 .predict-panel-body::-webkit-scrollbar-thumb:hover,
 .predict-results-studio::-webkit-scrollbar-thumb:hover,
@@ -301,4 +306,37 @@
 .lab-scroll-narrow::-webkit-scrollbar-corner,
 .predict-results-classes-tools-chips::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/*
+ * Anything not listed above (project tab body, dialogs, text fields) used the
+ * light system bar. Universal selector is weaker than the C/D class rules, so
+ * those keep their recess or hairline. WKWebView skips :is() on these pseudos.
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3b3d #0e0f10;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #0e0f10;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #3a3b3d 0%, #232425 100%);
+  border-radius: 5px;
+  border: 1px solid #2c2d2f;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #4a4b4e 0%, #2c2d2f 100%);
+}
+
+*::-webkit-scrollbar-corner {
+  background: #0e0f10;
 }

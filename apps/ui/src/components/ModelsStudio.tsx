@@ -6,6 +6,7 @@ import { colorForLabel } from "../lib/labelColors";
 import {
   f1BarTone,
   formatModelMba,
+  formatModelMonitor,
   formatModelSizeBytes,
   formatModelTrainedAt,
   modelOverviewParagraphs,
@@ -25,10 +26,14 @@ type Props = {
   notice?: string | null;
   compatBlocked?: boolean;
   compatUnchecked?: boolean;
+  /** True until compatibility for the current trained row has been read. */
+  testAwaitingCompat?: boolean;
   onSelect: (model: OrcaiModel) => void;
   onUse: () => void;
   onFinetune: () => void;
   finetuneBlocked?: boolean;
+  /** Shown instead of the focus hint when finetune is blocked for another reason. */
+  finetuneBlockedTitle?: string;
   onTest: () => void;
   onOpenFolder: () => void;
   onImport: () => void;
@@ -46,10 +51,12 @@ export function ModelsStudio({
   notice = null,
   compatBlocked = false,
   compatUnchecked = false,
+  testAwaitingCompat = false,
   onSelect,
   onUse,
   onFinetune,
   finetuneBlocked = false,
+  finetuneBlockedTitle,
   onTest,
   onOpenFolder,
   onImport,
@@ -81,8 +88,12 @@ export function ModelsStudio({
         <header className="models-page-header">
           <div className="models-page-header-top">
             <div className="models-page-header-text min-w-0">
-              <h1 className="models-page-title">{t("pages.models.title")}</h1>
-              <p className="models-page-subtitle">{t("pages.models.description")}</p>
+              <h1 className="models-page-title text-2xl font-semibold text-foreground">
+                {t("pages.models.title")}
+              </h1>
+              <p className="models-page-subtitle mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted">
+                {t("pages.models.description")}
+              </p>
             </div>
             <PageHelpButton />
           </div>
@@ -142,16 +153,15 @@ export function ModelsStudio({
                     <th className="models-col-name">{t("models.colName")}</th>
                     <th className="models-col-kind">{t("models.colKind")}</th>
                     <th className="models-col-classes">{t("models.colClasses")}</th>
-                    <th className="models-col-mba">{t("models.colValMba")}</th>
+                    <th className="models-col-mba">{t("models.colMonitor")}</th>
                     <th className="models-col-trained">{t("models.colTrained")}</th>
                     <th className="models-col-size">{t("models.colSize")}</th>
-                    <th className="jobs-table-actions-col" />
                   </tr>
                 </thead>
                 <tbody>
                   {models.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="jobs-table-placeholder">
+                      <td colSpan={6} className="jobs-table-placeholder">
                         {t("models.empty")}
                       </td>
                     </tr>
@@ -186,7 +196,7 @@ export function ModelsStudio({
                             {m.class_count ?? m.calls?.length ?? "—"}
                           </td>
                           <td className="models-col-mba models-cell-metric font-mono">
-                            {formatModelMba(m.val_mba)}
+                            {formatModelMonitor(m.monitor, m.monitor_value)}
                           </td>
                           <td className="models-col-trained text-foreground-muted">
                             {formatModelTrainedAt(
@@ -197,18 +207,6 @@ export function ModelsStudio({
                           </td>
                           <td className="models-col-size font-mono text-foreground-muted">
                             {formatModelSizeBytes(m.size_bytes, locale)}
-                          </td>
-                          <td className="jobs-table-actions-col">
-                            <button
-                              type="button"
-                              className="jobs-action-link"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onSelect(m);
-                              }}
-                            >
-                              {t("models.select")}
-                            </button>
                           </td>
                         </tr>
                       );
@@ -286,7 +284,8 @@ export function ModelsStudio({
                     disabled={busy || !selected || finetuneBlocked}
                     title={
                       finetuneBlocked
-                        ? t("app.navRequiresTrainingFocus")
+                        ? (finetuneBlockedTitle ??
+                          t("app.navRequiresTrainingFocus"))
                         : !selected
                           ? t("models.finetuneNeedSelect")
                           : undefined
@@ -300,7 +299,10 @@ export function ModelsStudio({
                     className="ps-btn"
                     onClick={onTest}
                     disabled={
-                      busy || selected.kind === "builtin" || compatBlocked
+                      busy ||
+                      selected.kind === "builtin" ||
+                      compatBlocked ||
+                      testAwaitingCompat
                     }
                     title={
                       selected.kind === "builtin"
@@ -379,6 +381,7 @@ export function ModelsStudio({
                           </span>
                         </div>
                       </div>
+                      <p className="models-card-muted">{t("models.precisionRecallMean")}</p>
                       <ul className="models-class-bars">
                         {classRows.map((row) => {
                           const f1 = row.f1;
@@ -388,7 +391,11 @@ export function ModelsStudio({
                               : 0;
                           const tone = f1BarTone(f1);
                           return (
-                            <li key={row.label} className="models-class-bar-row">
+                            <li
+                              key={row.label}
+                              className="models-class-bar-row"
+                              title={t("models.f1BarHint")}
+                            >
                               <span
                                 className="models-class-dot"
                                 style={{
@@ -396,7 +403,9 @@ export function ModelsStudio({
                                 }}
                                 aria-hidden
                               />
-                              <span className="models-class-label">{row.label}</span>
+                              <span className="models-class-label" title={row.label}>
+                                {row.label}
+                              </span>
                               <span className="models-class-track">
                                 <span
                                   className={clsx(
@@ -406,7 +415,7 @@ export function ModelsStudio({
                                   style={{ width: `${pct}%` }}
                                 />
                               </span>
-                              <span className="models-class-f1" title="F1">
+                              <span className="models-class-f1" title={t("models.f1BarHint")}>
                                 {formatModelMba(f1)}
                               </span>
                             </li>

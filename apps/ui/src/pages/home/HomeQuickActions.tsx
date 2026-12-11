@@ -2,10 +2,18 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { NavIcon } from "../../components/NavIcon";
 import { useSectionsAccessible } from "../../hooks/useAppAccess";
+import { useProjectSummary } from "../../hooks/useProjectSummary";
 import { useWorkspace } from "../../hooks/useWorkspace";
 import {
+  readResultsSourceFlags,
+  resultsSectionInactive,
+} from "../../lib/resultsSourcePresence";
+import {
   pipelineNavInactiveForWorkspace,
-  predictNavInactiveForWorkspace,
+  predictNavInactive,
+  predictNavNeedsInit,
+  navNeedsRecordingRow,
+  resolveShellFocus,
   type NavItemId,
 } from "../../layout/navigation";
 
@@ -87,6 +95,10 @@ export function HomeQuickActions({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const workspace = useWorkspace();
+  const { summary } = useProjectSummary(workspace.activeProjectId);
+  const resultsBlocked = resultsSectionInactive(
+    readResultsSourceFlags(summary?.results_sources),
+  );
   const sectionsAccessible = useSectionsAccessible();
   const hasProject = Boolean(workspace.activeProjectId && workspace.projectDir);
 
@@ -103,13 +115,27 @@ export function HomeQuickActions({
             pipelineNavInactiveForWorkspace(workspace);
           const blockedByRecognition =
             (action.id === "predict" || action.id === "filter") &&
-            predictNavInactiveForWorkspace(workspace);
+            predictNavInactive(resolveShellFocus(workspace));
+          const blockedByInit =
+            (action.id === "predict" || action.id === "filter") &&
+            predictNavNeedsInit(workspace);
+          const blockedByEmptyTable =
+            (action.id === "predict" ||
+              action.id === "filter" ||
+              action.id === "train") &&
+            navNeedsRecordingRow(
+              summary?.readiness_lines.recordings.table_rows,
+            );
+          const blockedByResults = action.id === "results" && resultsBlocked;
           const disabled =
             !hasProject ||
             Boolean(action.requiresRuntime && !sectionsAccessible) ||
             blockedByTable ||
             blockedByFocus ||
-            blockedByRecognition;
+            blockedByRecognition ||
+            blockedByInit ||
+            blockedByEmptyTable ||
+            blockedByResults;
           return (
             <button
               key={action.id}
@@ -120,11 +146,17 @@ export function HomeQuickActions({
                   ? t("home.quickActionsNeedProject")
                   : blockedByRecognition
                     ? t("app.navRequiresRecognitionFocus")
-                    : blockedByFocus
-                      ? t("app.navRequiresTrainingFocus")
-                      : blockedByTable
-                        ? t("projects.studio.table.predictBlockedStale")
-                        : undefined
+                    : blockedByInit
+                      ? t("app.navRequiresProjectInit")
+                      : blockedByFocus
+                        ? t("app.navRequiresTrainingFocus")
+                        : blockedByEmptyTable
+                          ? t("app.navRequiresRecordingRow")
+                          : blockedByTable
+                          ? t("projects.studio.table.predictBlockedStale")
+                          : blockedByResults
+                          ? t("app.navRequiresResults")
+                          : undefined
               }
               className="mat-card home-quick-action p-3 text-left disabled:cursor-not-allowed disabled:opacity-45"
               onClick={() =>

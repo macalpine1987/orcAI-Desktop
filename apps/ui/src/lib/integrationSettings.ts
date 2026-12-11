@@ -33,21 +33,7 @@ export function withJobVerbosity(
 /** Match sidecar ``FULL_FILE_SPECTROGRAM_MAX_SEC``. */
 export const LARGE_WAV_FULL_STFT_MAX_SEC = 20 * 60;
 
-let liveLargeWavFlag = false;
-
-/** Settings: windowed STFT + skip full prefetch of long neighbor WAVs. Default off. */
-export function setLiveLargeWavOptimize(enabled: boolean): void {
-  liveLargeWavFlag = Boolean(enabled);
-}
-
-export function liveLargeWavOptimize(): boolean {
-  return liveLargeWavFlag;
-}
-
-export function shouldWarmFullSpectrogram(
-  durationSec: number,
-  optimize: boolean = liveLargeWavFlag,
-): boolean {
-  if (!optimize) return true;
+/** Full-file prefetch only up to 20 minutes. Longer files use a viewport STFT. */
+export function shouldWarmFullSpectrogram(durationSec: number): boolean {
   return durationSec <= LARGE_WAV_FULL_STFT_MAX_SEC;
 }

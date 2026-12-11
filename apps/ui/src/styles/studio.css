@@ -117,25 +117,4 @@
     flex-shrink: 0;
   }
 
-  /* Pin Help to 10px from the panel's top-right. Titles stay put. */
-  .home-page-header > .page-help-btn,
-  .projects-page-header > .page-help-btn {
-    transform: translate(calc(1.25rem - 10px), calc(10px - 1.25rem));
-  }
-
-  .predict-page-header .page-help-btn {
-    transform: translate(calc(1.15rem - 10px), calc(10px - 1.15rem));
-  }
-
-  .results-page-header > .page-help-btn {
-    transform: translate(calc(12px - 10px), calc(10px - 0.75rem));
-  }
-
-  .models-page-header .page-help-btn {
-    transform: translate(calc(14px - 10px), calc(10px - 12px));
-  }
-
-  .tw-header .page-help-btn {
-    transform: translate(calc(12px - 10px), 0);
-  }
 }

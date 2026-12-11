@@ -69,6 +69,34 @@ class TestImportAudioDuplicates(unittest.TestCase):
             self.assertEqual(str(ctx.exception), DUPLICATE_IMPORT_ERROR)
             self.assertFalse((rec / "clip_1.wav").exists())
 
+    def test_duplicate_in_subfolder_is_rejected(self) -> None:
+        from orcai_desktop_sidecar.project_recordings_io import (
+            DUPLICATE_IMPORT_ERROR,
+            import_audio_path,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project_dir = root / "proj"
+            nested = project_dir / "recordings" / "day1"
+            nested.mkdir(parents=True)
+            _write_pcm16_wav(nested / "clip.wav")
+            src = root / "clip.wav"
+            _write_pcm16_wav(src)
+
+            with patch(
+                "orcai_desktop_sidecar.project_recordings_io.db_session",
+            ) as db_session, patch(
+                "orcai_desktop_sidecar.project_recordings_io.get_project_row",
+                return_value={"id": "p1", "path": str(project_dir)},
+            ):
+                db_session.return_value.__enter__.return_value = object()
+                db_session.return_value.__exit__.return_value = None
+                with self.assertRaises(ValueError) as ctx:
+                    import_audio_path("p1", src)
+            self.assertEqual(str(ctx.exception), DUPLICATE_IMPORT_ERROR)
+            self.assertFalse((project_dir / "recordings" / "clip.wav").exists())
+
 
 class TestImportAudioJob(unittest.TestCase):
     def test_partial_failure_returns_failed_rows(self) -> None:
@@ -126,6 +154,30 @@ class TestImportAudioJob(unittest.TestCase):
         self.assertTrue(any("[2/2] z.wav" in line for line in lines))
         self.assertTrue(progress.called)
         self.assertEqual(progress.call_args_list[-1].args[1], 1.0)
+
+    def test_all_failed_resets_progress_and_names_each_file(self) -> None:
+        def mock_import(_pid: str, src, **kwargs):
+            name = Path(str(src)).name
+            raise ValueError("duplicate" if name.startswith("a") else "bad file")
+
+        progress = MagicMock()
+        with _patch_run_import_globals(
+            import_audio_path=mock_import,
+            set_progress=progress,
+        ):
+            with self.assertRaises(ValueError) as ctx:
+                run_import_audio(
+                    "job-test",
+                    {
+                        "project_id": "p1",
+                        "paths": ["/a.wav", "/b.wav"],
+                    },
+                )
+        message = str(ctx.exception)
+        self.assertIn("First error: duplicate", message)
+        self.assertIn("a.wav: duplicate", message)
+        self.assertIn("b.wav: bad file", message)
+        self.assertEqual(progress.call_args_list[-1].args[1], 0.0)
 
 
 if __name__ == "__main__":

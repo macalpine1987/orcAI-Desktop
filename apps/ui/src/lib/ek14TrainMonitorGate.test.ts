@@ -57,6 +57,9 @@ describe("train monitor gate", () => {
     expect(mon).toContain("onClose");
     expect(mon).toContain('t("monitor.stop")');
     expect(mon).toContain('t("monitor.openFolder")');
+    expect(read("styles/train-monitor.css")).toMatch(
+      /\.tm-btn \{[^}]*border-radius:\s*999px/s,
+    );
     expect(mon).toContain('topic="train.monitor"');
     expect(mon).toContain("openHelpInMainShell");
     expect(mon).toContain('from "../platform/shellNavigate"');

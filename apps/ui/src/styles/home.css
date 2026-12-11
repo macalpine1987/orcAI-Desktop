@@ -5,8 +5,8 @@
   --m16-gap-page: 10px;
   --m16-chrome-border: var(--border);
   --home-card-radius: var(--ctrl-radius, 8px);
-  /* Outlined rects on the same 8px radius as other studio controls. */
-  --home-btn-radius: var(--ctrl-radius, 8px);
+  /* Home footer actions are capsules, same as section pills. */
+  --home-btn-radius: 999px;
   --home-btn-fg: #b4b5b7;
   --home-btn-border: #4f4f51;
   --home-btn-bg: #181a1b;
@@ -120,7 +120,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1.25rem 1.25rem 0;
+  padding: var(--m16-pad-main, 10px) var(--m16-pad-main, 10px) 0;
   margin-bottom: 0;
 }
 
@@ -136,7 +136,7 @@
   flex-direction: column;
   gap: 1.25rem;
   overflow: auto;
-  padding: 1.25rem;
+  padding: 1.25rem var(--m16-pad-main, 10px);
 }
 
 /* Chrome above recent jobs must not shrink when the list fills leftover height. */

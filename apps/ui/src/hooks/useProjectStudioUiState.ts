@@ -6,7 +6,7 @@ import { type ProjectsTabId } from "../lib/projectsStudio";
  */
 export function useProjectStudioUiState() {
   const [tab, setTab] = useState<ProjectsTabId>("recordings");
-  const [showNextSteps, setShowNextSteps] = useState(true);
+  const [showNextSteps, setShowNextSteps] = useState(false);
   const [showAllColumns, setShowAllColumns] = useState(false);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 

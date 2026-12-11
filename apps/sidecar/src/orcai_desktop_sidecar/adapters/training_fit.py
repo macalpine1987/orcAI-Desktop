@@ -30,6 +30,7 @@ from orcai_desktop_sidecar.engine_call import (
     snapshot_files,
 )
 from orcai_desktop_sidecar.model_paths import resolve_trained_model_dir
+from orcai_desktop_sidecar.monitor_mode import prescribe_monitor_mode
 
 
 def run_train(job_id: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -147,7 +148,8 @@ def run_train(job_id: str, params: dict[str, Any]) -> dict[str, Any]:
         early_stopping_patience=early_pat if early_pat > 0 else None,
     )
     try:
-        created = _run_with_artifacts(output=out, call=lambda: train(**kwargs))
+        with prescribe_monitor_mode():
+            created = _run_with_artifacts(output=out, call=lambda: train(**kwargs))
     finally:
         with contextlib.suppress(Exception):
             restore_fit()

@@ -21,10 +21,10 @@ describe("wrong-format import notices", () => {
     const ru = t("ru");
     expect(formatWavRejectedNotice(ru, ["/rec/clip.wav"])).toBeNull();
     expect(formatWavRejectedNotice(ru, ["/rec/song.mp3"])).toBe(
-      "Допустимо загружать только аудиофайлы формата WAV. Файл «song.mp3» не поддерживается.",
+      "Загрузить можно только файлы WAV. Файл «song.mp3» не поддерживается.",
     );
     expect(formatWavRejectedNotice(ru, ["/rec/a.wav", "/rec/b.flac", "/rec/c.mp3"])).toBe(
-      "Допустимо загружать только аудиофайлы формата WAV. Неподдерживаемые файлы: b.flac, c.mp3.",
+      "Загрузить можно только файлы WAV. Неподдерживаемые файлы: b.flac, c.mp3.",
     );
   });
 
@@ -33,7 +33,7 @@ describe("wrong-format import notices", () => {
     const en = t("en");
     expect(formatAnnotationRejectedNotice(ru, ["/ann/clip.txt"])).toBeNull();
     expect(formatAnnotationRejectedNotice(ru, ["/ann/notes.pdf"])).toBe(
-      "Допустимо добавлять только текстовые файлы .txt. Файл «notes.pdf» не поддерживается.",
+      "Добавить можно только файлы аннотаций .txt. Файл «notes.pdf» не поддерживается.",
     );
     expect(formatAnnotationRejectedNotice(en, ["/ann/a.csv", "/ann/b.json"])).toBe(
       'Only .txt annotation files can be added. Unsupported files: a.csv, b.json.',

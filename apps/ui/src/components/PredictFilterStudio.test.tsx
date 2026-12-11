@@ -61,6 +61,38 @@ describe("PredictFilterStudio", () => {
     });
   });
 
+  it("does not preview or apply when the label suffix is empty", async () => {
+    const onApply = vi.fn();
+    const { container, unmount } = renderWithProviders(
+      <PredictFilterStudio
+        sources={[{ file: wav, predictedPath: wav.labelPath! }]}
+        activePredictedPath={wav.labelPath!}
+        onSelectPredictedPath={vi.fn()}
+        limitsPath="/proj/Ferop_call_duration_limits.json"
+        labelSuffix=""
+        filterSettings={{ outputFile: "default", overwrite: false }}
+        onFilterSettingsChange={vi.fn()}
+        orcaiReady
+        batchRunning={false}
+        filterSubmitting={false}
+        onApply={onApply}
+      />,
+    );
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+
+    expect(fetchFilterPreview).not.toHaveBeenCalled();
+    expect(container.textContent).toMatch(
+      /label suffix|суффикс метки|labelSuffixRequired/,
+    );
+    expect(container.textContent).not.toMatch(/filter-predictions/);
+    const apply = container.querySelector(".predict-filter-apply-btn");
+    expect(apply?.hasAttribute("disabled")).toBe(true);
+    unmount();
+  });
+
   it("warns on no-op defaults and writes limits JSON before apply", async () => {
     const onApply = vi.fn();
     const { container, unmount } = renderWithProviders(

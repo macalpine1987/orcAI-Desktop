@@ -1,6 +1,7 @@
 import { type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { OrcaiModel } from "../../api/models";
+import { matchCatalogModel } from "../../api/predictModel";
 import { pickJsonFile } from "../../platform/dialog";
 import { PREDICT_CLI_KEYS } from "../../lib/predictCliLine";
 import type { PredictSettings } from "../../workspace/predictSettings";
@@ -17,6 +18,7 @@ type Props = {
   cdlOn: boolean;
   projectDir: string | null | undefined;
   patch: (p: Partial<PredictSettings>) => void;
+  onResetDefaults: () => void;
   setCdlEnabled: (on: boolean) => void;
   setAdvancedOpen: (open: boolean) => void;
   notifyHeaderError: (msg: string) => void;
@@ -33,6 +35,7 @@ export function PredictParamsLaunchPanel({
   cdlOn,
   projectDir,
   patch,
+  onResetDefaults,
   setCdlEnabled,
   setAdvancedOpen,
   notifyHeaderError,
@@ -55,7 +58,10 @@ export function PredictParamsLaunchPanel({
         <div className="pp-field-row">
           <select
             className="pp-select pp-select-model"
-            value={settings.model}
+            value={
+              matchCatalogModel(settings.model, models, settings.modelDir)?.id ??
+              settings.model
+            }
             disabled={fieldsDisabled}
             onChange={(e) => {
               const id = e.target.value;
@@ -67,14 +73,20 @@ export function PredictParamsLaunchPanel({
             }}
           >
             {models.length === 0 ? (
-              <option value="orcai-isl-v1">orcai-isl-v1</option>
+              <option value={settings.model || "orcai-isl-v1"}>
+                {settings.model || "orcai-isl-v1"}
+              </option>
             ) : (
               models.map((m) => (
-                <option key={m.path} value={m.id}>
+                <option key={m.path || m.id} value={m.id}>
                   {m.name}
                 </option>
               ))
             )}
+            {models.length > 0 &&
+            !matchCatalogModel(settings.model, models, settings.modelDir) ? (
+              <option value={settings.model}>{settings.model}</option>
+            ) : null}
           </select>
           {isBuiltin ? (
             <span className="pp-builtin">{t("predict.run.builtinBadge")}</span>
@@ -281,6 +293,14 @@ export function PredictParamsLaunchPanel({
               }
             >
               {t("predict.run.pickJson")}
+            </button>
+            <button
+              type="button"
+              className="ps-btn ps-btn-sm"
+              disabled={fieldsDisabled}
+              onClick={onResetDefaults}
+            >
+              {t("predict.run.resetDefaults")}
             </button>
           </div>
         </div>

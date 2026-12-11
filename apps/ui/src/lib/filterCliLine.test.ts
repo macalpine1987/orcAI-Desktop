@@ -29,14 +29,20 @@ describe("buildFilterCliLine", () => {
     expect(line).toContain("-v 1");
   });
 
-  it("writes an empty label suffix and omits the Click default star", () => {
+  it("does not send an empty label suffix and omits the Click default star", () => {
     const empty = buildFilterCliLine({
       predictedLabels: "/p/a_predicted.txt",
       labelSuffix: "",
       verbosity: 0,
     });
-    expect(empty).toContain("-ls ''");
+    expect(empty).not.toContain("-ls");
     expect(empty).toContain("-v 0");
+    const blank = buildFilterCliLine({
+      predictedLabels: "/p/a_predicted.txt",
+      labelSuffix: "  ",
+      verbosity: 0,
+    });
+    expect(blank).not.toContain("-ls");
     const star = buildFilterCliLine({
       predictedLabels: "/p/a_predicted.txt",
       labelSuffix: "*",
@@ -44,6 +50,12 @@ describe("buildFilterCliLine", () => {
     });
     expect(star).not.toContain("-ls");
     expect(star).toContain("-v 3");
+    const custom = buildFilterCliLine({
+      predictedLabels: "/p/a_predicted.txt",
+      labelSuffix: "_A",
+      verbosity: 0,
+    });
+    expect(custom).toContain("-ls _A");
   });
 
   it("uses live Settings verbosity when omitted (matches createJob inject)", () => {

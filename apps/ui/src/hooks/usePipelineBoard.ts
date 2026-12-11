@@ -34,7 +34,11 @@ import {
   PROJECT_PARAMETERS_SAVED_EVENT,
   type ProjectParametersSavedDetail,
 } from "../lib/projectParametersEvents";
-import { pipelineNavInactiveForWorkspace } from "../layout/navigation";
+import {
+  navNeedsRecordingRow,
+  pipelineNavInactiveForWorkspace,
+} from "../layout/navigation";
+import { useProjectSummary } from "./useProjectSummary";
 import { openOrFocusTrainMonitorWindow } from "../platform/trainMonitorWindow";
 import {
   getCachedPipelineBoard,
@@ -49,6 +53,7 @@ export function usePipelineBoard() {
   const [params, setParams] = useSearchParams();
   const view = params.get("view") === "monitor" ? "monitor" : params.get("view") === "wizard" ? "wizard" : "board";
   const workspace = useWorkspace();
+  const { summary } = useProjectSummary(workspace.activeProjectId);
   const navigate = useNavigate();
   const { engineReady } = useSidecarStatus();
   const trackJobInLab = useTrackJobInLab();
@@ -86,8 +91,14 @@ export function usePipelineBoard() {
   useEffect(() => {
     if (pipelineNavInactiveForWorkspace(workspace)) {
       navigate("/", { replace: true });
+      return;
     }
-  }, [navigate, workspace]);
+    if (
+      navNeedsRecordingRow(summary?.readiness_lines.recordings.table_rows)
+    ) {
+      navigate("/projects", { replace: true });
+    }
+  }, [navigate, workspace, summary]);
 
   // Isolated hpsearch is a pipeline step — not a third wizard scenario.
   useEffect(() => {

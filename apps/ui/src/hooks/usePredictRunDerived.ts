@@ -93,7 +93,11 @@ export function usePredictRunDerived({
     const pending = predictFilesToRun(queue, selectedFileNames);
     if (!pending.length) return "";
     const tablePath = recordingTablePath;
-    const useCsv = canUseCsvPredictBatch(pending, tablePath);
+    const useCsv = canUseCsvPredictBatch(
+      pending,
+      tablePath,
+      recordingTableRows,
+    );
     const recordingPath =
       useCsv && tablePath
         ? csvPredictCliRecordingPath({

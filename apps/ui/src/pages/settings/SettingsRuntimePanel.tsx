@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { SegmentedControl } from "../../components/SegmentedControl";
 import { ToggleSwitch } from "../../components/ToggleSwitch";
 import { useSidecarStatus } from "../../hooks/useSidecarStatus";
+import { applyComputeDeviceChange } from "../../lib/computeDeviceChange";
 import { formatUserFacingErrorRequired } from "../../lib/userFacingError";
 import { usePreferences } from "../../preferences/PreferencesContext";
 import type { ComputeDevice } from "../../preferences/storage";
@@ -18,39 +19,28 @@ export function SettingsRuntimePanel() {
     setComputeDevice,
     runtimeAutostart,
     setRuntimeAutostart,
-    largeWavOptimize,
-    setLargeWavOptimize,
     showSpectrogram,
     setShowSpectrogram,
   } = usePreferences();
   const {
     online,
+    sidecarPhase,
     enginePhase,
     restartRuntimeForComputeDevice,
   } = useSidecarStatus();
 
   const onComputeDeviceChange = useCallback(
     async (device: ComputeDevice) => {
-      if (device === computeDevice) return;
-      const active =
-        online ||
-        enginePhase === "running" ||
-        enginePhase === "starting" ||
-        enginePhase === "stopping";
-      if (active) {
-        const previous = computeDevice;
-        // Persist intent immediately so the control and any mid-restart
-        // engine starts agree on the target device (rollback on failure).
-        setComputeDevice(device);
-        try {
-          await restartRuntimeForComputeDevice(device);
-        } catch (err) {
-          setComputeDevice(previous);
-          notifyHeaderError(formatUserFacingErrorRequired(err, t));
-        }
-        return;
-      }
-      setComputeDevice(device);
+      await applyComputeDeviceChange({
+        device,
+        current: computeDevice,
+        online,
+        sidecarPhase,
+        enginePhase,
+        setComputeDevice,
+        restart: restartRuntimeForComputeDevice,
+        onError: (err) => notifyHeaderError(formatUserFacingErrorRequired(err, t)),
+      });
     },
     [
       computeDevice,
@@ -59,6 +49,7 @@ export function SettingsRuntimePanel() {
       online,
       restartRuntimeForComputeDevice,
       setComputeDevice,
+      sidecarPhase,
       t,
     ],
   );
@@ -100,21 +91,6 @@ export function SettingsRuntimePanel() {
                 label={t("settings.showSpectrogram")}
                 checked={showSpectrogram}
                 onChange={setShowSpectrogram}
-              />
-            </SettingsRow>
-            <SettingsRow
-              title={t("settings.largeWavOptimize")}
-              hint={
-                showSpectrogram
-                  ? t("settings.largeWavOptimizeHint")
-                  : t("settings.largeWavOptimizeDisabledHint")
-              }
-            >
-              <ToggleSwitch
-                label={t("settings.largeWavOptimize")}
-                checked={showSpectrogram && largeWavOptimize}
-                disabled={!showSpectrogram}
-                onChange={setLargeWavOptimize}
               />
             </SettingsRow>
           </div>

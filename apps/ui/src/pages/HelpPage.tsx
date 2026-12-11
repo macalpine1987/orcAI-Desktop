@@ -38,29 +38,35 @@ export function HelpPage() {
           </div>
         </div>
 
-        <div className="help-tabs-row predict-tabs-m03" role="tablist" aria-label={t("pages.help.title")}>
-          {HELP_TABS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              className="predict-tab"
-              aria-selected={tab === id}
-              aria-current={tab === id ? "page" : undefined}
-              onClick={() => {
-                const next = new URLSearchParams(params);
-                if (id === "manual") next.delete("tab");
-                else next.set("tab", id);
-                if (id !== "manual") {
-                  next.delete("topic");
-                  next.delete("read");
-                }
-                setParams(next, { replace: true });
-              }}
-            >
-              {t(TAB_LABEL[id])}
-            </button>
-          ))}
+        <div className="help-tabs-row">
+          <div
+            className="help-tabs-capsule predict-tabs-m03"
+            role="tablist"
+            aria-label={t("pages.help.title")}
+          >
+            {HELP_TABS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                className="predict-tab"
+                aria-selected={tab === id}
+                aria-current={tab === id ? "page" : undefined}
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  if (id === "manual") next.delete("tab");
+                  else next.set("tab", id);
+                  if (id !== "manual") {
+                    next.delete("topic");
+                    next.delete("read");
+                  }
+                  setParams(next, { replace: true });
+                }}
+              >
+                {t(TAB_LABEL[id])}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="help-panel-body">

@@ -1,37 +1,38 @@
 # Settings
 
-Settings are split into two tabs: **Runtime** and **Interface**. The application version is shown in **Help & About → About**.
+The section has two tabs: **Runtime** and **Interface**. The application version is in **Help & About → About**, not here.
 
 ## Runtime
 
-| Setting | Description | Default |
-|---------|-------------|---------|
-| **Start engine on launch** | Starts the runtime when the application opens, so you do not need to click **Start** on the **Home** page | Off |
-| **Show spectrogram** | When this is off, the **Analysis** tab shows the detection table at full height instead of the spectrogram, with no playback bar. The class filter is still opened with the **Classes** button | On |
-| **Long recordings** | For recordings longer than 20 minutes, the spectrogram is rendered only for the visible section. Recognition results are not affected. Available only when **Show spectrogram** is on | Off |
-| **Neural network device** | The computing device: central processor (CPU) or graphics card (GPU). The runtime restarts automatically after you change the device | CPU |
+| Setting | What it does | Default |
+|---------|--------------|---------|
+| **Start engine on launch** | Starts the runtime when the application opens, without **Start** on **Home**. The hint is: “Otherwise start it with the button on Home.” | Off |
+| **Show spectrogram** | It sits on this tab, and it changes the **Analysis** tab. Off: “on Analysis the Detected signals table fills the plot area (no playback bar). Class and probability filters stay available from the Classes button on the file strip.” | On |
+| **Neural network device** | CPU or GPU. “CPU by default. The device TensorFlow uses for predictions and training. The runtime restarts after a change.” | CPU |
 
-> **Note.** **Show spectrogram** and **Long recordings** are on the **Runtime** tab (not **Interface**), even though they affect how the **Analysis** tab is displayed.
+For a recording longer than 20 minutes the spectrogram is drawn for the visible stretch, not for the whole file at once.
 
 ### Data
 
-| Setting | Description |
-|---------|-------------|
-| **Projects directory** | The folder offered by default when you create a project. If it is not set, the user’s home folder is used |
-| **Application data**, **Sidecar log** | Internal application files |
-| **Spectrogram cache** | Saved pieces of spectrogram images. The **Clear** button deletes the cache; recordings and projects are not affected |
-| **Reset application** | Deletes the task history, the application’s list of projects, caches, the settings file, and the Sidecar log. Project folders on disk, including recordings and trained models, are not deleted. After a reset, open your project again from its folder |
+This block is on the same tab.
 
-> **Important.** **Reset application** cannot be undone for the data listed above. Before you reset, make sure you no longer need your task history.
+| Setting | What it does |
+|---------|--------------|
+| **Projects folder** | The folder the wizard offers when you create a project. An empty path uses the home folder. The buttons are **Browse** and **Open** |
+| **Application data**, **Sidecar log** | Internal files. You can open them to see where the application keeps its own data |
+| **Spectrogram cache** | Spectrogram tiles in `~/.orcai-desktop/spec-cache`. **Clear** deletes the cache. “Recordings and projects are not touched.” After that: “Spectrogram cache cleared” |
+| **Reset application** | The **Reset** button |
+
+**Important.** Reset asks: “Reset the application?” The dialog says: “Job history, the project list, caches, the settings file, and the Sidecar log will be deleted. Recording folders on disk stay. The runtime will stop. This cannot be undone.” Project folders on disk, recordings, and trained models stay. After a reset, open the project again from its folder.
 
 ## Interface
 
-| Setting | Description | Default |
-|---------|-------------|---------|
-| **Language** | Russian or English. The help language switches together with the interface language | English |
-| **Show tips** | Tips in the window header: not enough recordings or annotations, the recording table is out of date, not enough snippets for training | Off |
-| **Interface scale** | 100% or 125% | 100% |
-| **Full screen** | Opens the application in full screen. You can toggle full screen at any time with the F11 shortcut | Off |
-| **Default console state** | The console state when the application opens: **Collapsed** or **Expanded**. The same choice is saved when you toggle the console itself | Collapsed |
+| Setting | What it does | Default |
+|---------|--------------|---------|
+| **Language** | Russian or English. Help follows the interface language. “English by default. Your choice is saved.” | English |
+| **Show tips** | Tips in the header. “Tips in the app header: missing WAV files or annotations, an outdated recording table, or too few snippets for training (n_batch × batch_size). Does not block actions.” | Off |
+| **Interface scale** | 100% or 125%. The sidebar, the studio, and the console change together | 100% |
+| **Full screen** | “When enabled, the app opens full screen on launch.” In a window that is already open, F11 toggles the same mode | Off |
+| **Default console** | **Collapsed** or **Expanded**. “Console state on launch and when changed here. The dock toggle saves the same preference.” | Collapsed |
 
-A mini layout on the right shows how the selected scale looks on the Jobs screen.
+A mini layout sits on the right. The caption is: “Mini “Jobs” layout at the selected scale, theme, and console.”

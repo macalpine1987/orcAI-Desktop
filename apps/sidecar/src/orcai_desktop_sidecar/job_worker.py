@@ -41,7 +41,12 @@ def run_job_in_worker(job_id: str, command: str, params: dict[str, Any]) -> None
 
         # Hide Metal/CUDA *before* orcAI imports TF (train hardcodes /GPU:0).
         # Skip only trivial helpers that never touch TensorFlow.
-        if command not in ("init", "create-recording-table", "import-audio"):
+        if command not in (
+            "init",
+            "create-recording-table",
+            "import-audio",
+            "import-annotations",
+        ):
             try:
                 configure_tensorflow_for_device(device)
                 if device == "cpu":

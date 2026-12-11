@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +15,7 @@ from orcai_desktop_sidecar.adapters.helpers_cmd import (
     _fill_call_possibility_columns,
     resolve_fill_call_possibility,
     run_create_recording_table,
+    run_init_project,
 )
 from orcai_desktop_sidecar.jobs import create_job
 from orcai_desktop_sidecar.recording_table_params import resolve_update_table_path
@@ -27,6 +29,56 @@ def _write_wav(path: Path) -> None:
     import soundfile as sf
 
     sf.write(str(path), np.zeros(1600, dtype=np.float32), 16_000)
+
+
+class InitBlankParameterTests(unittest.TestCase):
+    def _run(self, fake_init) -> None:
+        # Patch the globals bound to this function. A later test can reload the
+        # package, and a dotted-path patch then misses the copy under test.
+        with patch.dict(
+            run_init_project.__globals__,
+            {"_messenger": lambda *_a, **_k: object(), "init_project": fake_init},
+            clear=False,
+        ):
+            run_init_project(
+                "job-blank",
+                {"project_dir": str(self.root), "project_name": "fjord"},
+            )
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name) / "proj"
+        self.root.mkdir()
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_blank_file_after_init_is_restored(self) -> None:
+        def fake_init(project_dir, project_name, verbosity=2, msgr=None, parameter=None):
+            del verbosity, msgr, parameter
+            path = Path(project_dir) / f"{project_name}_orcai_parameter.json"
+            path.write_text("", encoding="utf-8")
+
+        self._run(fake_init)
+        written = json.loads(
+            (self.root / "fjord_orcai_parameter.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(written["name"], "fjord")
+        self.assertIn("calls", written)
+
+    def test_failed_init_still_restores_a_blank_file(self) -> None:
+        def fake_init(project_dir, project_name, verbosity=2, msgr=None, parameter=None):
+            del verbosity, msgr, parameter
+            path = Path(project_dir) / f"{project_name}_orcai_parameter.json"
+            path.write_text("   ", encoding="utf-8")
+            raise RuntimeError("write interrupted")
+
+        with self.assertRaises(RuntimeError):
+            self._run(fake_init)
+        written = json.loads(
+            (self.root / "fjord_orcai_parameter.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(written["name"], "fjord")
 
 
 class FillCallPossibilityTests(unittest.TestCase):
@@ -91,6 +143,13 @@ class ResolveUpdateTablePathTests(unittest.TestCase):
             custom.write_text("recording\n0\n", encoding="utf-8")
             resolved = resolve_update_table_path({"update_table": str(custom)}, out)
             self.assertEqual(resolved, custom)
+
+    def test_blank_string_is_not_a_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "recording_table.csv"
+            out.write_text("recording\n0\n", encoding="utf-8")
+            self.assertIsNone(resolve_update_table_path({"update_table": ""}, out))
+            self.assertIsNone(resolve_update_table_path({"update_table": "  "}, out))
 
 
 class CreateRecordingTableMergeTests(unittest.TestCase):

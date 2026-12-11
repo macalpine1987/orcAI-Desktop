@@ -70,9 +70,13 @@ def run_import_audio(
         set_progress(job_id, index / total)
 
     if not imported and failed:
+        set_progress(job_id, 0.0)
         first = failed[0]["error"]
+        details = "; ".join(
+            f"{Path(item['path']).name}: {item['error']}" for item in failed
+        )
         raise ValueError(
-            f"All {len(failed)} file(s) failed to import. First error: {first}"
+            f"All {len(failed)} file(s) failed to import. First error: {first}. {details}"
         )
 
     if failed:

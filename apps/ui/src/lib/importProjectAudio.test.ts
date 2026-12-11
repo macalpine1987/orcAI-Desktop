@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatImportAllFailedMessage,
   formatPartialImportError,
   recordingsMatchingImport,
 } from "./importProjectAudio";
@@ -69,5 +70,35 @@ describe("formatPartialImportError", () => {
     expect(msg).toContain("a.wav");
     expect(msg).toContain("файл с таким именем уже есть в проекте");
     expect(msg).not.toContain(": duplicate");
+  });
+});
+
+describe("formatImportAllFailedMessage", () => {
+  it("turns the all-duplicate job error into one sentence", () => {
+    const msg = formatImportAllFailedMessage(
+      "All 1 file(s) failed to import. First error: duplicate",
+      (key) =>
+        key === "projects.importAllFailedDuplicate"
+          ? "Файл с таким именем уже есть в проекте."
+          : key,
+    );
+    expect(msg).toBe("Файл с таким именем уже есть в проекте.");
+    expect(
+      formatImportAllFailedMessage(
+        "All 2 file(s) failed to import. First error: duplicate. a.wav: duplicate; b.wav: duplicate",
+        (key) =>
+          key === "projects.importAllFailedDuplicate"
+            ? "Файл с таким именем уже есть в проекте."
+            : key,
+      ),
+    ).toBe("Файл с таким именем уже есть в проекте.");
+  });
+
+  it("leaves other import failures unchanged", () => {
+    expect(
+      formatImportAllFailedMessage(
+        "All 2 file(s) failed to import. First error: not_found",
+      ),
+    ).toBeNull();
   });
 });

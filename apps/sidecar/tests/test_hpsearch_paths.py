@@ -11,10 +11,31 @@ from unittest import mock
 # Prefer workspace sidecar over a stamped .app site-packages.
 _SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(_SRC))
-# Drop a previously imported stamped package so we load workspace sources.
-for _name in list(sys.modules):
-    if _name == "orcai_desktop_sidecar" or _name.startswith("orcai_desktop_sidecar."):
-        del sys.modules[_name]
+
+
+def _loaded_outside_workspace(module: object) -> bool:
+    file = getattr(module, "__file__", None)
+    if not file:
+        return False
+    try:
+        return not Path(file).resolve().is_relative_to(_SRC.resolve())
+    except (OSError, ValueError):
+        return True
+
+
+# A stamped package already in memory must be dropped so this file imports
+# workspace sources. Wiping a package that was loaded from this tree splits
+# the module other tests already bound (their patches then miss the function).
+_STALE = [
+    name
+    for name, module in list(sys.modules.items())
+    if (name == "orcai_desktop_sidecar" or name.startswith("orcai_desktop_sidecar."))
+    and _loaded_outside_workspace(module)
+]
+if _STALE:
+    for _name in list(sys.modules):
+        if _name == "orcai_desktop_sidecar" or _name.startswith("orcai_desktop_sidecar."):
+            del sys.modules[_name]
 
 
 class TestHpsearchPathCoercion(unittest.TestCase):

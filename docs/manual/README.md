@@ -17,7 +17,7 @@ Bilingual guide (RU/EN) — the single Help source for **Help → Manual** (EN s
 
 ## Coverage (focus)
 
-Chapters cover every Lab section. EN menu names: **Jobs**, **Training Pipeline**, **Help & About**; the predictions section is **Predictions** (not “recognition” in the section title). The Parameters run button in the EN locale is **Start recognition** (as in the UI). **Training** (`04-train`) is the most detailed: 8-step pipeline, wizard, spectrogram/model parameter tables, hpsearch, finetune, monitor, snippets/`n_batch`. It targets orcAI 3.0.4 / Desktop 1.0.5.
+Chapters cover every Lab section. EN menu names: **Jobs**, **Training Pipeline**, **Help & About**; the predictions section is **Predictions** (not “recognition” in the section title). The Parameters run button in the EN locale is **Start predictions** (as in the UI). **Training** (`04-train`) is the most detailed: 8-step pipeline, wizard, spectrogram/model parameter tables, hpsearch, finetune, monitor, snippets/`n_batch`. It targets orcAI 3.0.5 / Desktop 1.0.5.
 
 ## App integration (FR-11.12–11.14)
 

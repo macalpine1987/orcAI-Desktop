@@ -167,6 +167,7 @@ describe("training wizard gate", () => {
     expect(wizard).toContain("pickEquivalencesAfterLoad");
     expect(wizard).toContain("equivalencesGenRef");
     expect(wizard).toContain("TrainWizardFooter");
+    expect(read("trainWizard/TrainWizard.tsx")).toContain("selectedClassesMissingSynonym");
     const footer = read("trainWizard/TrainWizardFooter.tsx");
     expect(footer).toContain("wizard.prepOnly");
     expect(footer).toContain("wizard.startTrain");
@@ -240,7 +241,7 @@ describe("training wizard gate", () => {
     expect(en.wizard.testAfterHint).toMatch(/-tu/);
     expect(ru.wizard.includeHpsearch).toBeTruthy();
     expect(en.wizard.hpsModalTitle).toBeTruthy();
-    expect(ru.wizard.hpsResetDefaults).toMatch(/default/);
+    expect(ru.wizard.hpsResetDefaults).toMatch(/умолчанию/);
     expect(ru.wizard.hpsearchViaPipeline).toBeTruthy();
     expect(en.wizard.hpsearchOpenPipeline).toBeTruthy();
     expect(ru.wizard.scenarios.hpsearch).toBeUndefined();
@@ -255,10 +256,19 @@ describe("training wizard gate", () => {
     expect(en.pipeline.planWaiting).toBeTruthy();
     expect(ru.wizard.draftSaved).toMatch(/orcai_parameter/);
     expect(en.wizard.draftSaved).toMatch(/orcai_parameter/);
+    expect(ru.wizard.checkDurationDetail).toBe("полный прогон ≈ {{eta}}");
+    expect(en.wizard.checkDurationDetail).toBe("full run ≈ {{eta}}");
+    expect(ru.wizard.checkDurationDetail).not.toMatch(/засыпа/);
+    expect(en.wizard.checkDurationDetail).not.toMatch(/sleep/i);
+    expect(ru.wizard.checkImbalanceRatio).toMatch(/commonCount/);
+    expect(ru.wizard.checkImbalanceFew).toMatch(/меток/);
+    expect(en.wizard.checkImbalanceRatioWeights).toMatch(/weights/);
+    expect(ru.wizard.equivalencesBrowseDisabled).toMatch(/Файла ещё нет/);
+    expect(en.wizard.equivalencesBrowseDisabled).toMatch(/not on disk yet/);
     expect(ru.wizard.synonymsSaved).toMatch(/call_equivalences/);
     expect(en.wizard.synonymsSaved).toMatch(/call_equivalences/);
-    expect(ru.wizard.launched).toMatch(/\{\{count\}\}/);
-    expect(en.wizard.launched).toMatch(/\{\{count\}\}/);
+    expect(ru.wizard.launched_one).toMatch(/\{\{count\}\}/);
+    expect(en.wizard.launched_one).toMatch(/\{\{count\}\}/);
   });
 
   it("5. parameter, synonym, and launch writes announce in the header", () => {
@@ -277,7 +287,16 @@ describe("training wizard gate", () => {
     // Draft button, JSON save, and JSON reveal write the same parameter file.
     expect(saved).toHaveLength(3);
     expect(wizard).toContain('notifySaved(t("wizard.launched"');
-    expect(wizard).toContain('notifySaved(t("wizard.synonymsSaved"))');
+    expect(read("trainWizard/TrainWizard.tsx")).toContain(
+      'notifySaved(t("wizard.synonymsSaved"))',
+    );
+    expect(read("trainWizard/TrainWizardDataStep.tsx")).not.toContain("synonymsConfigure");
+    expect(read("trainWizard/TrainWizardDataStep.tsx")).toContain("equivalencesFileExists");
+    expect(read("trainWizard/TrainWizardDataStep.tsx")).toContain(
+      'row.field === "equivalencesRel" && !equivalencesFileExists',
+    );
+    expect(read("trainWizard/useTrainWizardEquivalences.ts")).toContain("pathExists");
+    expect(read("trainWizard/TrainWizard.tsx")).not.toContain("TrainWizardSynonymsModal");
     expect(wizard).toContain("useSaveNotice");
   });
 });

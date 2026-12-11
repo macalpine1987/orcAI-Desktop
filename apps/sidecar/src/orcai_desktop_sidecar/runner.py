@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from orcai_desktop_sidecar.adapters.annotations_import import run_import_annotations
 from orcai_desktop_sidecar.adapters.audio_import import run_import_audio
 from orcai_desktop_sidecar.adapters.helpers_cmd import (
     run_create_recording_table,
@@ -43,6 +44,7 @@ Handler = Callable[[str, dict[str, Any]], dict[str, Any]]
 
 _HANDLERS: dict[str, Handler] = {
     "import-audio": run_import_audio,
+    "import-annotations": run_import_annotations,
     "predict": run_predict,
     "filter-predictions": run_filter_predictions,
     "init": run_init_project,

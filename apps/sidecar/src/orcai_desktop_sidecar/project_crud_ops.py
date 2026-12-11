@@ -398,6 +398,14 @@ def delete_project(project_id: str, *, delete_files: bool = False) -> None:
         with contextlib.suppress(Exception):
             clear_all_jobs_storage(project_dir=str(project_dir))
 
+    # Drop the summary before the folder is removed, while the path still resolves.
+    try:
+        from orcai_desktop_sidecar.runtime_state import invalidate_results_cache
+
+        invalidate_results_cache(str(project_dir))
+    except Exception:  # noqa: BLE001 — registry delete must succeed even if the cache is unavailable
+        pass
+
     if delete_files and project_dir.is_dir():
         shutil.rmtree(project_dir)
 

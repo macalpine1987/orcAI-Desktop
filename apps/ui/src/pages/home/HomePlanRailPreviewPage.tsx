@@ -108,7 +108,7 @@ export function HomePlanRailPreviewPage() {
               engineLine={{
                 label: t("home.runtimeEngine"),
                 status: t("home.runtimeEngineLoaded"),
-                detail: t("home.runtimeEngineBundled", { version: "3.0.4" }),
+                detail: t("home.runtimeEngineBundled", { version: "3.0.5" }),
                 ok: true,
                 active: false,
               }}
@@ -148,6 +148,7 @@ export function HomePlanRailPreviewPage() {
               tableSyncStatus="current"
               engineReady
               onChangeProject={() => undefined}
+              onSwitchProject={() => undefined}
               wizardPlanSteps={steps}
               wizardPlanFoot={foot}
             />

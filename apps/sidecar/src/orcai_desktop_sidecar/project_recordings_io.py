@@ -118,11 +118,18 @@ def _wav_destination_name(filename: str) -> str:
 
 
 def _find_existing_by_name(dest_dir: Path, filename: str) -> Path | None:
-    """Case-insensitive match for an existing file in ``dest_dir`` (APFS/HFS)."""
+    """Case-insensitive match for a recording already listed in the project.
+
+    The match covers the same WAV files as ``list_wav_files`` (including
+    subfolders) plus a same-named file in the recordings root.
+    """
     want = Path(filename).name.casefold()
     if not dest_dir.is_dir():
         return None
     try:
+        for child in list_wav_files(dest_dir):
+            if child.name.casefold() == want:
+                return child
         for child in dest_dir.iterdir():
             if child.is_file() and child.name.casefold() == want:
                 return child
@@ -179,12 +186,14 @@ def import_audio_path(
         try:
             if existing.resolve() == src_path:
                 # Source is already the project file — idempotent success.
+                # ``copied`` stays false so a later failure does not delete it.
                 meta = validate_wav_for_project(src_path)
                 return {
                     "source": str(src_path),
                     "dest": str(existing),
                     "name": existing.name,
                     "kind": kind,
+                    "copied": False,
                     "sample_rate_hz": meta["sample_rate_hz"],
                     "bit_depth": meta["bit_depth"],
                 }
@@ -204,6 +213,7 @@ def import_audio_path(
         "dest": str(dest),
         "name": dest.name,
         "kind": kind,
+        "copied": True,
         "sample_rate_hz": meta["sample_rate_hz"],
         "bit_depth": meta["bit_depth"],
     }
@@ -220,7 +230,8 @@ def import_recordings(project_id: str, source_paths: list[str]) -> list[dict[str
     try:
         for raw in ordered:
             row = import_audio_path(project_id, raw)
-            copied_dests.append(Path(row["dest"]))
+            if row.get("copied"):
+                copied_dests.append(Path(row["dest"]))
             imported.append(
                 {
                     "source": row["source"],
@@ -284,7 +295,9 @@ def delete_recordings(
         len(list_wav_files(rec_dir)) if rec_dir.is_dir() else 0
     )
     removed_tables: list[str] = []
-    if delete_all or remaining_wavs == 0:
+    # A missing name must not drop the table. delete_all still does,
+    # including when the project already has no WAV files.
+    if delete_all or (deleted and remaining_wavs == 0):
         removed_tables = remove_project_recording_tables(project_dir)
 
     _touch_project(project_id)

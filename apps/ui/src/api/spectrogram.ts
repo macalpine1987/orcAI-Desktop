@@ -1,5 +1,4 @@
 import { getSidecarBase } from "./sidecar";
-import { liveLargeWavOptimize } from "../lib/integrationSettings";
 import { SPECTROGRAM_DISPLAY_KIND } from "../lib/spectrogramView";
 
 export type SpectrogramMeta = {
@@ -38,12 +37,6 @@ export type SpectrogramHistogram = {
   t1: number;
   display_kind: string;
 };
-
-function appendWindowedQuery(url: URL): void {
-  if (liveLargeWavOptimize()) {
-    url.searchParams.set("windowed", "true");
-  }
-}
 
 const META_CACHE_MAX = 24;
 const metaCache = new Map<string, SpectrogramMeta>();
@@ -112,7 +105,6 @@ export async function warmSpectrogramCache(
   if (options?.orcaiParameter?.trim()) {
     url.searchParams.set("orcai_parameter", options.orcaiParameter.trim());
   }
-  appendWindowedQuery(url);
   const res = await fetch(url, {
     method: "POST",
     signal: options?.signal,
@@ -142,7 +134,6 @@ export async function fetchSpectrogramHistogram(
   if (params.orcai_parameter) {
     url.searchParams.set("orcai_parameter", params.orcai_parameter);
   }
-  appendWindowedQuery(url);
   const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   if (!res.ok) {
     const detail = await res.text();
@@ -167,7 +158,6 @@ export function spectrogramTileUrl(params: SpectrogramTileParams): string {
   if (params.orcai_parameter) {
     url.searchParams.set("orcai_parameter", params.orcai_parameter);
   }
-  appendWindowedQuery(url);
   if (params._epoch != null) {
     url.searchParams.set("_", String(params._epoch));
     url.searchParams.set(

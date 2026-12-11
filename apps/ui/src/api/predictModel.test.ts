@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { predictJobModelParams } from "./predictModel";
+import { matchCatalogModel, predictJobModelParams } from "./predictModel";
 import type { OrcaiModel } from "./models";
 
 const trainedPath = "/data/project/models/my_run";
@@ -42,6 +42,12 @@ describe("predictJobModelParams", () => {
       model: "my_run",
       model_dir: trainedPath,
     });
+  });
+
+  it("matches a trained model by its folder when the catalog id is that path", () => {
+    expect(matchCatalogModel(trainedPath, models, trainedPath)?.kind).toBe("trained");
+    expect(matchCatalogModel("missing", models, trainedPath)?.name).toBe("my_run");
+    expect(matchCatalogModel("orcai-isl-v1", models)?.kind).toBe("builtin");
   });
 
   it("does not attach stale modelDir to builtin models", () => {

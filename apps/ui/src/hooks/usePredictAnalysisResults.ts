@@ -44,9 +44,6 @@ export function usePredictAnalysisResults({
 }: Options) {
   const [exportingResults, setExportingResults] = useState(false);
   const [exportAudacityOpen, setExportAudacityOpen] = useState(false);
-  const [resultsDetectionCount, setResultsDetectionCount] = useState<
-    number | null
-  >(null);
   const [spectrogramLabelOverride, setSpectrogramLabelOverride] = useState<
     string | null
   >(null);
@@ -96,14 +93,6 @@ export function usePredictAnalysisResults({
           },
         }
       : null;
-
-  const onResultsDetectionTotalChange = useCallback((total: number | null) => {
-    setResultsDetectionCount(total);
-  }, []);
-
-  useEffect(() => {
-    setResultsDetectionCount(null);
-  }, [active?.name, resultsSpectrogramResolvedLabel]);
 
   const resultsExportableFiles = useMemo(
     () =>
@@ -185,16 +174,10 @@ export function usePredictAnalysisResults({
     ],
   );
 
-  const resultsTabBadgeCount =
-    resultsDetectionCount != null && resultsDetectionCount > 0
-      ? resultsDetectionCount
-      : null;
-
   return {
     exportingResults,
     exportAudacityOpen,
     setExportAudacityOpen,
-    resultsDetectionCount,
     spectrogramLabelOverride,
     setSpectrogramLabelOverride,
     analysisLabelKind,
@@ -203,10 +186,8 @@ export function usePredictAnalysisResults({
     setAnalysisFocus,
     resultsSpectrogramResolvedLabel,
     analysisLabelSource,
-    onResultsDetectionTotalChange,
     resultsExportableFiles,
     resultsDoneFileCount,
     runAudacityExport,
-    resultsTabBadgeCount,
   };
 }

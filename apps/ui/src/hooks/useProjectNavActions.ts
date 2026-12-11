@@ -10,6 +10,7 @@ import {
   type ProjectSummary,
 } from "../api/projects";
 import { formatProjectError } from "../lib/projectErrors";
+import { navNeedsRecordingRow } from "../layout/navigation";
 import {
   trainWizardBlockedByAnnotations,
   type NextStep,
@@ -25,6 +26,7 @@ import {
 } from "../workspace/predictQueue";
 import { applyActiveProject } from "../workspace/project";
 import { usePredictSessionOptional } from "../predict/PredictSessionContext";
+import { holdProjectDetail } from "./useProjectStudioLoaders";
 
 type Args = {
   t: TFunction;
@@ -76,17 +78,27 @@ export function useProjectNavActions(args: Args) {
     if (!detail) return;
     if (!beginBusy()) return;
     setError(null);
+    const previous = detail;
+    // Paint the latch before the PATCH so «Обновить таблицу» drops its highlight
+    // on this click, not after the round trip.
+    const optimistic = { ...detail, auto_sync_recording_table: enabled };
+    holdProjectDetail(detail.id, optimistic);
+    setDetail(optimistic);
     try {
       const project = await updateProject(detail.id, {
         auto_sync_recording_table: enabled,
       });
-      setDetail(project);
-      if (project.id === workspaceActiveProjectId) applyActiveProject(project);
+      const saved = { ...project, auto_sync_recording_table: enabled };
+      holdProjectDetail(saved.id, saved);
+      setDetail(saved);
+      if (saved.id === workspaceActiveProjectId) applyActiveProject(saved);
       await refreshSummary();
       if (enabled && engineReady && tableNeedsRefresh) {
-        await runTableSync(project.id, recordingTableSyncModeAfterAdd(project));
+        await runTableSync(saved.id, recordingTableSyncModeAfterAdd(saved));
       }
     } catch (err) {
+      holdProjectDetail(previous.id, previous);
+      setDetail(previous);
       setError(formatProjectError(err, t));
     } finally {
       endBusy();
@@ -95,6 +107,14 @@ export function useProjectNavActions(args: Args) {
 
   const openPredict = async (tabNav: "run" | "filter") => {
     if (!detail) return;
+    if (!detail.initialized) {
+      setError(t("app.navRequiresProjectInit"));
+      return;
+    }
+    if (table && table.rows.length < 1) {
+      setError(t("app.navRequiresRecordingRow"));
+      return;
+    }
     if (tabNav === "run" && predictBlocked) {
       setError(t("projects.studio.table.predictBlockedStale"));
       return;
@@ -153,9 +173,12 @@ export function useProjectNavActions(args: Args) {
   const onPredict = () => void openPredict("run");
 
   const trainWizardBlocked = trainWizardBlockedByAnnotations(summary);
+  const trainingNeedsRecording = navNeedsRecordingRow(
+    summary?.readiness_lines.recordings.table_rows,
+  );
 
   const onOpenTraining = () => {
-    if (!detail || trainWizardBlocked) return;
+    if (!detail || trainWizardBlocked || trainingNeedsRecording) return;
     applyActiveProject(detail);
     navigate("/pipeline");
   };
@@ -185,7 +208,7 @@ export function useProjectNavActions(args: Args) {
     }
     if (
       (step.action === "train" || step.action === "create_tvt") &&
-      trainWizardBlocked
+      (trainWizardBlocked || trainingNeedsRecording)
     ) {
       return;
     }

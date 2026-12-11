@@ -72,10 +72,10 @@ describe("QA matrix · Predict Parameters → CLI", () => {
     expect(cli({ labelSuffix: "_x" })).toContain("-ls _x");
   });
 
-  it("blank labelSuffix is an empty -ls, not the Click default star", () => {
+  it("blank labelSuffix is an explicit empty -ls for predict", () => {
     const line = cli({ labelSuffix: "  " });
     expect(line).toContain("-ls ''");
-    expect(line).not.toContain("-ls *");
+    expect(line).not.toContain("-ls '*'");
   });
 
   it("outputPath → -o", () => {

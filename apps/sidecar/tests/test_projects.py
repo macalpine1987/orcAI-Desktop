@@ -308,6 +308,37 @@ class ProjectRegistryTests(unittest.TestCase):
         self.assertTrue(extras["remove_duplicate_filenames"])
         self.assertEqual(extras["exclude_patterns"], "/tmp/exclude.json")
 
+        named = sync_table_job_params(
+            created["id"],
+            overwrite=False,
+            update_table=True,
+            exclude_patterns='["noise","test"]',
+        )
+        self.assertEqual(named["exclude_patterns"], ["noise", "test"])
+
+        blank = sync_table_job_params(
+            created["id"],
+            overwrite=False,
+            update_table=True,
+            exclude_patterns="[]",
+        )
+        self.assertNotIn("exclude_patterns", blank)
+
+        with self.assertRaises(ValueError):
+            sync_table_job_params(
+                created["id"],
+                overwrite=False,
+                update_table=True,
+                exclude_patterns='["noise", ""]',
+            )
+        with self.assertRaises(ValueError):
+            sync_table_job_params(
+                created["id"],
+                overwrite=False,
+                update_table=True,
+                exclude_patterns='{"noise": 1}',
+            )
+
     def test_delete_all_recordings_removes_table(self) -> None:
         parent = self._home / "workspace"
         parent.mkdir()
@@ -323,6 +354,41 @@ class ProjectRegistryTests(unittest.TestCase):
         self.assertFalse((project_dir / "recording_table.csv").exists())
         self.assertEqual(len(list((project_dir / "recordings").glob("*.wav"))), 0)
         self.assertIn(str(project_dir / "recording_table.csv"), result.get("removed_tables", []))
+
+    def test_import_rollback_keeps_wav_already_in_project(self) -> None:
+        _require_soundfile()
+        parent = self._home / "workspace"
+        parent.mkdir()
+        created = create_project(parent_dir=str(parent), display_name="Rollback")
+        rec = recordings_dir(Path(created["path"]))
+        rec.mkdir(exist_ok=True)
+        kept = rec / "kept.wav"
+        _write_pcm16_wav(kept)
+        fresh = self._home / "fresh.wav"
+        _write_pcm16_wav(fresh)
+        duplicate = self._home / "kept.wav"
+        _write_pcm16_wav(duplicate)
+
+        with self.assertRaises(ValueError):
+            import_recordings(created["id"], [str(fresh), str(kept), str(duplicate)])
+
+        self.assertTrue(kept.is_file())
+        self.assertFalse((rec / "fresh.wav").exists())
+
+    def test_delete_missing_name_keeps_table_when_no_wavs(self) -> None:
+        parent = self._home / "workspace"
+        parent.mkdir()
+        created = create_project(parent_dir=str(parent), display_name="Ghost")
+        project_dir = Path(created["path"])
+        table = project_dir / "recording_table.csv"
+        table.write_text("index,col\n0,a\n", encoding="utf-8")
+        (project_dir / "recordings").mkdir(exist_ok=True)
+
+        result = delete_recordings(created["id"], filenames=["ghost.wav"])
+        self.assertEqual(result["deleted"], [])
+        self.assertEqual(result["skipped"], ["ghost.wav"])
+        self.assertNotIn("removed_tables", result)
+        self.assertTrue(table.is_file())
 
     def test_delete_last_recording_removes_legacy_table(self) -> None:
         _require_soundfile()
@@ -353,12 +419,28 @@ class ProjectRegistryTests(unittest.TestCase):
         legacy.parent.mkdir(exist_ok=True)
         legacy.write_text("b\n", encoding="utf-8")
 
+        foreign = project_dir / "exports" / "recording_table.csv"
+        foreign.parent.mkdir()
+        foreign.write_text("c\n", encoding="utf-8")
+
         paths = discover_recording_table_paths(project_dir)
         self.assertEqual(len(paths), 2)
+        self.assertNotIn(foreign.resolve(), {path.resolve() for path in paths})
         removed = remove_project_recording_tables(project_dir)
         self.assertEqual(len(removed), 2)
         self.assertFalse(canonical.exists())
         self.assertFalse(legacy.exists())
+        self.assertTrue(foreign.is_file())
+
+        only_foreign = create_project(parent_dir=str(parent), display_name="Foreign Table")
+        foreign_dir = Path(only_foreign["path"])
+        stray = foreign_dir / "exports" / "recording_table.csv"
+        stray.parent.mkdir()
+        stray.write_text("c\n", encoding="utf-8")
+        params = sync_table_job_params(only_foreign["id"], update_table=True)
+        self.assertEqual(params["output_path"], str(recording_table_path(foreign_dir)))
+        self.assertNotEqual(params.get("update_table"), str(stray))
+        self.assertTrue(stray.is_file())
 
     def test_register_existing_folder(self) -> None:
         folder = self._home / "legacy_project"

@@ -183,7 +183,7 @@ export function PredictResultsExportAudacityDialog({
               type="button"
               disabled={busy}
               onClick={onCancel}
-              className="predict-results-export-btn predict-results-export-btn--ghost"
+              className="ps-btn"
             >
               {t("common.cancel")}
             </button>
@@ -192,7 +192,7 @@ export function PredictResultsExportAudacityDialog({
               autoFocus
               disabled={busy || selectedCount === 0}
               onClick={() => onConfirm(Array.from(selected))}
-              className="predict-results-export-btn predict-results-export-btn--primary"
+              className="ps-btn ps-btn-primary"
             >
               {busy
                 ? t("common.loading")

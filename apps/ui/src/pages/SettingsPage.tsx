@@ -32,24 +32,26 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div
-          className="settings-tabs-row predict-tabs-m03"
-          role="tablist"
-          aria-label={t("settings.title")}
-        >
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              className="predict-tab"
-              aria-selected={activeTab === tab.id}
-              aria-current={activeTab === tab.id ? "page" : undefined}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {t(tab.labelKey)}
-            </button>
-          ))}
+        <div className="settings-tabs-row">
+          <div
+            className="settings-tabs predict-tabs-m03"
+            role="tablist"
+            aria-label={t("settings.title")}
+          >
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                className="predict-tab"
+                aria-selected={activeTab === tab.id}
+                aria-current={activeTab === tab.id ? "page" : undefined}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {t(tab.labelKey)}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="settings-panel-body">

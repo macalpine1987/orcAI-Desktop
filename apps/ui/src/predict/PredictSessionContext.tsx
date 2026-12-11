@@ -37,6 +37,7 @@ import {
   loadPredictQueue,
   persistPredictQueue,
   preserveExplicitPredictSelection,
+  preserveLivePredictFileState,
   queueFromNavigation,
   syncQueueWithProjectRecordings,
   type PredictQueue,
@@ -144,6 +145,7 @@ export function PredictSessionProvider({ children }: { children: ReactNode }) {
   const onPredictRoute = isPredictPath(location.pathname);
 
   const syncQueue = useCallback((next: PredictQueue | null) => {
+    queueRef.current = next;
     skipWorkspaceQueueEventRef.current = true;
     persistPredictQueue(next);
     setQueueState(next);
@@ -191,6 +193,7 @@ export function PredictSessionProvider({ children }: { children: ReactNode }) {
       if (activeProjectIdRef.current !== projectId) return;
       setActiveProject(project);
       setProjectLoadFailed(false);
+      next = preserveLivePredictFileState(next, prev, queueRef.current);
       next = preserveExplicitPredictSelection(next, queueRef.current);
       syncQueue(next);
     } catch {
@@ -214,6 +217,16 @@ export function PredictSessionProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refreshQueueFromServer, engineReady, onPredictRoute]);
+
+  // Opening Recognition reloads project WAVs. Checkbox selection and
+  // done/running rows stay. A project change is handled by the server load below.
+  const wasOnPredictRouteRef = useRef(false);
+  useEffect(() => {
+    const entered = onPredictRoute && !wasOnPredictRouteRef.current;
+    wasOnPredictRouteRef.current = onPredictRoute;
+    if (!entered || !engineReady || !activeProjectIdRef.current) return;
+    void refreshQueueFromServer();
+  }, [onPredictRoute, engineReady, refreshQueueFromServer]);
 
   // Wav/label handoff from Results→Analysis etc. (not tab-only Projects nav).
   useEffect(() => {
@@ -298,6 +311,7 @@ export function PredictSessionProvider({ children }: { children: ReactNode }) {
         }
         next = await withPredictHintsFromProject(projectId, next);
         if (cancelled) return;
+        next = preserveLivePredictFileState(next, prev, queueRef.current);
         next = preserveExplicitPredictSelection(next, queueRef.current);
         syncQueue(next);
       })

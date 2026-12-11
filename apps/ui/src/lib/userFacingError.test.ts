@@ -59,6 +59,18 @@ describe("userFacingError", () => {
     expect(
       formatUserFacingError(new Error("Sidecar process exited (signal: 9)"), t),
     ).toBe("jobs.sidecarProcessExited");
+    expect(formatUserFacingError(new Error("Project not found"), t)).toBe(
+      "projects.studio.offline.notFound",
+    );
+  });
+
+  it("maps an all-duplicate import failure", () => {
+    expect(
+      formatUserFacingError(
+        new Error("All 1 file(s) failed to import. First error: duplicate"),
+        t,
+      ),
+    ).toBe("projects.importAllFailedDuplicate");
   });
 });
 

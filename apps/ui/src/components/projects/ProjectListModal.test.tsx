@@ -32,6 +32,7 @@ describe("ProjectsActionsBar · project list", () => {
         busy={false}
         onCreate={vi.fn()}
         onOpenFolder={vi.fn()}
+        onSwitchProject={vi.fn()}
         onOpenProjectList={onOpenProjectList}
       />,
     );
@@ -40,6 +41,60 @@ describe("ProjectsActionsBar · project list", () => {
     expect(listBtn).toBeTruthy();
     listBtn!.click();
     expect(onOpenProjectList).toHaveBeenCalledOnce();
+    unmount();
+  });
+
+  it("places Change project between Open project folder and Project list", () => {
+    const onSwitchProject = vi.fn();
+    const { container, unmount } = renderWithProviders(
+      <ProjectsActionsBar
+        hasProject
+        busy={false}
+        onCreate={vi.fn()}
+        onOpenFolder={vi.fn()}
+        onSwitchProject={onSwitchProject}
+        onOpenProjectList={vi.fn()}
+      />,
+    );
+    const labels = Array.from(container.querySelectorAll("button")).map((b) =>
+      (b.textContent ?? "").replace(/\s+/g, " ").trim(),
+    );
+    const folder = labels.findIndex((label) =>
+      /Открыть папку проекта|Open project folder/i.test(label),
+    );
+    const change = labels.findIndex((label) =>
+      /Сменить проект|Change project/i.test(label),
+    );
+    const list = labels.findIndex((label) => /Список проектов|Project list/i.test(label));
+    expect(folder).toBeGreaterThanOrEqual(0);
+    expect(change).toBe(folder + 1);
+    expect(list).toBe(change + 1);
+    const changeBtn = container.querySelectorAll("button")[change] as HTMLButtonElement;
+    expect(changeBtn.disabled).toBe(false);
+    changeBtn.click();
+    expect(onSwitchProject).toHaveBeenCalledOnce();
+    unmount();
+  });
+
+  it("disables Change project until the engine is ready", () => {
+    const onSwitchProject = vi.fn();
+    const { container, unmount } = renderWithProviders(
+      <ProjectsActionsBar
+        hasProject
+        busy={false}
+        engineReady={false}
+        onCreate={vi.fn()}
+        onOpenFolder={vi.fn()}
+        onSwitchProject={onSwitchProject}
+        onOpenProjectList={vi.fn()}
+      />,
+    );
+    const changeBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      /Сменить проект|Change project/i.test(b.textContent ?? ""),
+    ) as HTMLButtonElement;
+    expect(changeBtn.disabled).toBe(true);
+    changeBtn.click();
+    expect(onSwitchProject).not.toHaveBeenCalled();
     unmount();
   });
 });

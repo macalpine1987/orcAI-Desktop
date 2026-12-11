@@ -115,6 +115,59 @@ export function preserveExplicitPredictSelection(
   };
 }
 
+function fileProgressKey(file: PredictQueueFile): string {
+  return [
+    file.status,
+    file.labelPath ?? "",
+    file.filteredPath ?? "",
+    file.compareLabelPath ?? "",
+    file.error ?? "",
+  ].join("\0");
+}
+
+/**
+ * A refresh builds file status from the queue snapshot taken before the
+ * await. If a row became done or running while that request was in flight,
+ * keep the live row. Rows that did not change keep the refreshed status,
+ * including a hint that marked them done.
+ */
+export function preserveLivePredictFileState(
+  next: PredictQueue,
+  snapshot: PredictQueue | null,
+  latest: PredictQueue | null,
+): PredictQueue {
+  if (!latest || latest.projectId !== next.projectId) return next;
+  const snapByPath = new Map(
+    (snapshot?.projectId === next.projectId ? snapshot.files : [])
+      .filter(isPredictQueueAudioFile)
+      .map((file) => [file.path, file]),
+  );
+  const liveByPath = new Map(
+    latest.files
+      .filter(isPredictQueueAudioFile)
+      .map((file) => [file.path, file]),
+  );
+  let changed = false;
+  const files = next.files.map((file) => {
+    if (!isPredictQueueAudioFile(file)) return file;
+    const live = liveByPath.get(file.path);
+    if (!live) return file;
+    const snap = snapByPath.get(file.path);
+    if (snap && fileProgressKey(snap) === fileProgressKey(live)) return file;
+    if (fileProgressKey(file) === fileProgressKey(live)) return file;
+    changed = true;
+    return {
+      ...file,
+      status: live.status,
+      labelPath: live.labelPath,
+      filteredPath: live.filteredPath,
+      compareLabelPath: live.compareLabelPath,
+      error: live.error,
+    };
+  });
+  return changed ? { ...next, files } : next;
+}
+
 export type PredictStatusHint = {
   recording: string;
   predict_status: "done" | "running" | "failed" | "none";

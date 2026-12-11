@@ -47,11 +47,32 @@ describe("Show tips hint names the header chip", () => {
       join(repo, "apps/ui/src/styles/header-notice.css"),
       "utf8",
     );
+    expect(shell).toContain("mat-shell-header-notice-lane");
+    expect(shell).toContain("mat-shell-header-row");
     expect(css).toMatch(
+      /\.mat-shell-header-row\.has-meta\s*\{[^}]*grid-template-columns:\s*auto minmax\(0,\s*1fr\)\s*auto/s,
+    );
+    expect(css).toMatch(
+      /\.mat-shell-header-notice\s*\{[^}]*max-width:\s*100%/s,
+    );
+    expect(css).not.toMatch(
+      /\.mat-shell-header-notice\s*\{[^}]*[^-]width:\s*100%/s,
+    );
+    expect(css).toMatch(
+      /\.mat-header-notice-chip\s*\{[^}]*max-width:\s*100%/s,
+    );
+    expect(css).not.toMatch(
+      /\.mat-header-notice-chip\s*\{[^}]*[^-]width:\s*100%/s,
+    );
+    expect(css).not.toMatch(
       /\.mat-shell-header-notice\s*\{[^}]*position:\s*absolute/s,
     );
     expect(css).not.toMatch(
-      /\.mat-shell-header-notice\s*\{[^}]*flex:\s*0\s+0\s+auto/s,
+      /\.mat-header-notice-chip\s*\{[^}]*white-space:\s*nowrap/s,
     );
+    expect(css).toMatch(
+      /\.mat-header-notice-text\s*\{[^}]*overflow-wrap:\s*anywhere/s,
+    );
+    expect(css).not.toMatch(/line-clamp/);
   });
 });

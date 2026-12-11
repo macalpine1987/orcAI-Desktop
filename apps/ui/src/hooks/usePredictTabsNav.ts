@@ -16,7 +16,6 @@ type Options = {
   queueLoading: boolean;
   orcaiReady: boolean;
   batchRunning: boolean;
-  resultsTabBadgeCount: number | null;
   analysisTabHint: boolean;
 };
 
@@ -29,7 +28,6 @@ export function usePredictTabsNav({
   queueLoading,
   orcaiReady,
   batchRunning,
-  resultsTabBadgeCount,
   analysisTabHint,
 }: Options) {
   useEffect(() => {
@@ -61,16 +59,6 @@ export function usePredictTabsNav({
     {
       id: "results",
       label: t("predict.tabs.results"),
-      badge:
-        resultsEnabled && resultsTabBadgeCount != null
-          ? String(resultsTabBadgeCount)
-          : undefined,
-      badgeTitle:
-        resultsEnabled && resultsTabBadgeCount != null
-          ? t("predict.tabs.resultsBadgeDetections", {
-              count: resultsTabBadgeCount,
-            })
-          : undefined,
       disabled: !resultsEnabled,
       disabledTitle: !orcaiReady
         ? t("predict.tabs.resultsNeedEngine")

@@ -17,7 +17,6 @@ import {
   DEFAULT_THEME,
   resolveComputeDevice,
   resolveDataHealthBannerEnabled,
-  resolveLargeWavOptimize,
   resolveShowSpectrogram,
   resolveTheme,
   resolveUiScalePreset,
@@ -41,7 +40,6 @@ export type HydratedPreferences = {
   projectsRoot: string;
   spectrogramCacheDir: string;
   jobLogsDir: string;
-  largeWavOptimize: boolean;
   showSpectrogram: boolean;
 };
 
@@ -57,7 +55,6 @@ export function readInterfaceDefaults(stored: StoredPreferences) {
     projectsRoot: stored.projectsRoot ?? "",
     spectrogramCacheDir: stored.spectrogramCacheDir ?? "",
     jobLogsDir: stored.jobLogsDir ?? "",
-    largeWavOptimize: resolveLargeWavOptimize(stored),
     showSpectrogram: resolveShowSpectrogram(stored),
   };
 }
@@ -76,7 +73,7 @@ export function hydrateFromStored(stored: StoredPreferences): HydratedPreference
 /** One-time coerce for missing / legacy keys after async store init. */
 export function firstLaunchPatch(
   stored: StoredPreferences,
-  hydrated: HydratedPreferences,
+  _hydrated: HydratedPreferences,
 ): Partial<StoredPreferences> {
   const patch: Partial<StoredPreferences> = {};
   if (stored.computeDevice === undefined) {
@@ -92,10 +89,6 @@ export function firstLaunchPatch(
   }
   if (stored.dataHealthBannerEnabled === undefined) {
     patch.dataHealthBannerEnabled = false;
-  }
-  // Coerce stale long-WAV flag when Analysis is table-hero on disk.
-  if (!hydrated.showSpectrogram && stored.largeWavOptimize === true) {
-    patch.largeWavOptimize = false;
   }
   return patch;
 }

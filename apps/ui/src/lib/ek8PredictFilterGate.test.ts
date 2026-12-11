@@ -206,7 +206,8 @@ describe("T-5 predict filter gate · requirements", () => {
       "histFateMixed",
       "histDefaultEmpty",
       "histDefaultShared",
-      "cliTimes",
+      "cliTimes_one",
+      "cliTimes_other",
       "saved",
     ]) {
       expect(ru.predict.filterStudio[key]?.length).toBeGreaterThan(0);

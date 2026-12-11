@@ -4,11 +4,17 @@ import { useTranslation } from "react-i18next";
 import { ModalCloseButton } from "./ModalCloseButton";
 import { useSectionsAccessible } from "../hooks/useAppAccess";
 import { isRuntimeFreeNavId } from "../lib/appAccess";
+import { useProjectSummary } from "../hooks/useProjectSummary";
 import { useWorkspace } from "../hooks/useWorkspace";
+import {
+  readResultsSourceFlags,
+  resultsSectionInactive,
+} from "../lib/resultsSourcePresence";
 import {
   NAV_ITEMS,
   pipelineNavInactiveForWorkspace,
   predictNavInactiveForWorkspace,
+  navNeedsRecordingRow,
   projectRequiredNavInactive,
   type NavItemId,
 } from "../layout/navigation";
@@ -26,8 +32,16 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const sectionsAccessible = useSectionsAccessible();
   const workspace = useWorkspace();
-  const hidePipeline = pipelineNavInactiveForWorkspace(workspace);
-  const hidePredict = predictNavInactiveForWorkspace(workspace);
+  const { summary } = useProjectSummary(workspace.activeProjectId);
+  const hidePipeline =
+    pipelineNavInactiveForWorkspace(workspace) ||
+    navNeedsRecordingRow(summary?.readiness_lines.recordings.table_rows);
+  const hidePredict =
+    predictNavInactiveForWorkspace(workspace) ||
+    navNeedsRecordingRow(summary?.readiness_lines.recordings.table_rows);
+  const hideResults = resultsSectionInactive(
+    readResultsSourceFlags(summary?.results_sources),
+  );
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -44,7 +58,8 @@ export function CommandPalette() {
         (sectionsAccessible || isRuntimeFreeNavId(item.id)) &&
         !projectRequiredNavInactive(item.id, workspace) &&
         !(hidePipeline && item.id === "pipeline") &&
-        !(hidePredict && item.id === "predict"),
+        !(hidePredict && item.id === "predict") &&
+        !(hideResults && item.id === "results"),
     );
 
     const nav: CommandItem[] = allowedNav.map((item) => ({
@@ -83,7 +98,7 @@ export function CommandPalette() {
     });
 
     return [...quick, ...nav];
-  }, [close, hidePipeline, hidePredict, navigate, sectionsAccessible, t, workspace]);
+  }, [close, hidePipeline, hidePredict, hideResults, navigate, sectionsAccessible, t, workspace]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

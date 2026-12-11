@@ -105,6 +105,10 @@ export function usePredictFilterRun({
     limitsJsonPath: string,
   ) => {
     if (!queue || predictedPaths.length === 0) return;
+    if (!labelSuffix.trim()) {
+      setError(t("predict.filterStudio.labelSuffixRequired"));
+      return;
+    }
     setFilterSubmitting(true);
     setError(null);
     try {

@@ -183,9 +183,41 @@ describe("Results studio · T-6 / regression", () => {
     expect(container.querySelectorAll(".results-kpi-cell")).toHaveLength(5);
     // Baseline filters → sidecar summary (not row recount).
     expect(kpiValues(container)).toEqual(["2", "2", "18:24", "0.70", "—"]);
+    expect(container.querySelector(".results-kpi-tip")?.textContent).toMatch(/0\.50/);
     expect(container.textContent).not.toMatch(/orcai-isl-v1/);
     expect(classCodes(container).sort()).toEqual(["BUZZ", "WHISTLE"]);
     expect(container.querySelectorAll(".predict-results-page-btn--filled")).toHaveLength(2);
+    unmount();
+  });
+
+  it("folds more than three predict thresholds into the well and lists them in the tooltip", () => {
+    const { container, unmount } = renderWithProviders(
+      <ResultsStudio
+        data={summary({
+          summary: {
+            detection_count: 2,
+            recording_count: 2,
+            duration_sec: 18 * 60 + 24,
+            mean_p: 0.7,
+            models: ["orcai-isl-v1"],
+            thresholds: [0.2, 0.4, 0.5, 0.8, 0.9],
+          },
+        })}
+        source="predicted"
+        onSourceChange={vi.fn()}
+        onExportCsv={vi.fn()}
+        onExportAudacity={vi.fn()}
+        onOpenDetection={vi.fn()}
+      />,
+    );
+    const well = container.querySelector(".results-kpi-cell:last-child");
+    const tip = well?.querySelector(".results-kpi-tip")?.textContent ?? "";
+    expect(well?.querySelector(".results-kpi-value")?.textContent).toBe(
+      "0.20 / 0.40 / +3",
+    );
+    expect(tip).toMatch(/5 (значений|values)/);
+    expect(tip).toContain("0.20 / 0.40 / 0.50 / 0.80 / 0.90");
+    expect(well?.getAttribute("title")).toBeNull();
     unmount();
   });
 
@@ -602,7 +634,7 @@ describe("Results studio · T-6 / regression", () => {
     expect(container.textContent).toMatch(/первые|first/i);
     expect(container.textContent).toMatch(/12000/);
     expect(container.textContent).toMatch(/экспорт|export/i);
-    expect(container.textContent).toMatch(/Пропущены 2|Skipped 2/);
+    expect(container.textContent).toMatch(/Пропущено 2|Skipped 2/);
     unmount();
   });
 

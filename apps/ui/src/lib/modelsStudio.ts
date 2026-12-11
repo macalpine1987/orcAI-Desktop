@@ -5,6 +5,20 @@ export function formatModelMba(value: number | null | undefined): string {
   return value.toFixed(3);
 }
 
+/** Table cell: the metric this model watched, then its best checkpoint value. */
+export function formatModelMonitor(
+  name: string | null | undefined,
+  value: number | null | undefined,
+): string {
+  const metric = name?.trim() ?? "";
+  const number =
+    value == null || !Number.isFinite(value) ? "" : value.toFixed(3);
+  if (!metric && !number) return "—";
+  if (!number) return metric;
+  if (!metric) return number;
+  return `${metric} ${number}`;
+}
+
 function formatScalar(value: unknown): string {
   if (typeof value === "number" && Number.isFinite(value)) {
     return Number.isInteger(value) ? String(value) : String(value);
@@ -117,6 +131,20 @@ export function f1BarTone(f1: number | null | undefined): "ok" | "mid" | "low" {
 
 export function modelRowKey(m: { id: string; path: string }): string {
   return m.id || m.path;
+}
+
+/**
+ * «Тест» stays disabled until compatibility for this trained row has settled.
+ * A previous row's result and a failed detail request do not count.
+ * Built-in models are already blocked by kind, so they are not waiting.
+ */
+export function modelTestAwaitingCompat(
+  kind: string | undefined,
+  settledKey: string | null,
+  selectionKey: string,
+): boolean {
+  if (kind !== "trained" || !selectionKey) return false;
+  return settledKey !== selectionKey;
 }
 
 /** Body only (no «name —» prefix) for the Описание panel. */

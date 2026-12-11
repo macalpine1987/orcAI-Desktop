@@ -23,6 +23,7 @@ export {
   finalizePredictSelectionAfterRun,
   ensurePredictSelectionForOverwrite,
   preserveExplicitPredictSelection,
+  preserveLivePredictFileState,
   applyPredictHintsToQueue,
   batchSelectedNames,
   sanitizePredictQueue,

@@ -29,6 +29,19 @@ def strip_label_suffix(label: str, label_suffix: str | None) -> str:
     return str(label)
 
 
+def require_filter_label_suffix(label_suffix: str | None) -> str:
+    """Reject a blank suffix before orcAI ``filter_predictions`` sees it.
+
+    orcAI 3.0.5 leaves ``label`` unset when the suffix is ``""`` or ``None``
+    and then raises ``UnboundLocalError``. ``predict`` accepts an empty suffix;
+    this guard is only for the filter.
+    """
+    text = "" if label_suffix is None else str(label_suffix).strip()
+    if not text:
+        raise ValueError("filter-predictions requires a non-empty label_suffix")
+    return text
+
+
 def preview_filter_predictions(
     predicted_paths: list[str],
     call_duration_limits: dict[str, Any],
@@ -40,6 +53,7 @@ def preview_filter_predictions(
     Same core as the ``filter-predictions`` job (``delta_t=1``), so keep/drop stays
     aligned when orcAI adds filter rules beyond duration.
     """
+    label_suffix = require_filter_label_suffix(label_suffix)
     import pandas as pd
     from orcai.predict import filter_predictions
 

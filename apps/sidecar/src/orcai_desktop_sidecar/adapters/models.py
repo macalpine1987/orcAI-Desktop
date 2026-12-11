@@ -16,12 +16,26 @@ BUILTIN_DESCRIPTIONS: dict[str, str] = {
 
 
 def _parameter_label_name(model_dir: Path) -> str:
+    """Display name from ``orcai_parameter.json``, or the folder name.
+
+    A missing ``name``, a blank one, or a parameter file that does not parse
+    must not raise: one such catalogue would otherwise drop the whole list.
+    """
     from orcai.io import read_json
 
+    fallback = model_dir.name
     param_path = model_dir / "orcai_parameter.json"
-    if param_path.is_file():
-        return str(read_json(param_path)["name"])
-    return model_dir.name
+    if not param_path.is_file():
+        return fallback
+    try:
+        data = read_json(param_path)
+    except (OSError, ValueError, TypeError, KeyError):
+        return fallback
+    if not isinstance(data, dict):
+        return fallback
+    raw = data.get("name")
+    name = str(raw).strip() if raw is not None else ""
+    return name or fallback
 
 
 def _parameter_calls(model_dir: Path) -> list[str]:
@@ -74,19 +88,22 @@ def list_builtin_models() -> list[dict[str, Any]]:
         name = model_dir.name
         if name.startswith("."):
             continue
-        if not _model_dir_has_weights(model_dir):
+        try:
+            if not _model_dir_has_weights(model_dir):
+                continue
+            label_name = _parameter_label_name(model_dir)
+            models.append(
+                {
+                    "id": name,
+                    "name": label_name,
+                    "path": str(model_dir),
+                    "kind": "builtin",
+                    "description": BUILTIN_DESCRIPTIONS.get(name, ""),
+                    "calls": _parameter_calls(model_dir),
+                }
+            )
+        except (OSError, ValueError, TypeError, KeyError):
             continue
-        label_name = _parameter_label_name(model_dir)
-        models.append(
-            {
-                "id": name,
-                "name": label_name,
-                "path": str(model_dir),
-                "kind": "builtin",
-                "description": BUILTIN_DESCRIPTIONS.get(name, ""),
-                "calls": _parameter_calls(model_dir),
-            }
-        )
     return sorted(models, key=lambda m: m["id"])
 
 
@@ -116,20 +133,23 @@ def list_trained_models(project_dir: str | Path) -> list[dict[str, Any]]:
         if not base.is_dir():
             continue
         for path in base.rglob("orcai_parameter.json"):
-            model_dir = path.parent
-            if not _model_dir_has_weights(model_dir):
+            try:
+                model_dir = path.parent
+                if not _model_dir_has_weights(model_dir):
+                    continue
+                key = str(model_dir.resolve())
+                if key in seen:
+                    continue
+                seen.add(key)
+                models.append(
+                    {
+                        "id": key,
+                        "name": _parameter_label_name(model_dir),
+                        "path": key,
+                        "kind": "trained",
+                        "calls": _parameter_calls(model_dir),
+                    }
+                )
+            except (OSError, ValueError, TypeError, KeyError):
                 continue
-            key = str(model_dir.resolve())
-            if key in seen:
-                continue
-            seen.add(key)
-            models.append(
-                {
-                    "id": key,
-                    "name": _parameter_label_name(model_dir),
-                    "path": key,
-                    "kind": "trained",
-                    "calls": _parameter_calls(model_dir),
-                }
-            )
     return sorted(models, key=lambda m: m["id"])

@@ -1,5 +1,6 @@
 import i18n from "../i18n";
 import { isAbortError } from "./fetchErrors";
+import { formatImportAllFailedMessage } from "./importProjectAudio";
 import {
   classifyPipelineError,
   pipelineErrorCopy,
@@ -22,6 +23,7 @@ const KNOWN_ERROR_KEYS: Array<[RegExp, string]> = [
   [/^Start the sidecar first\.?$/i, "home.runtimeStartSidecarFirst"],
   [/^Engine error$/i, "home.runtimeEngineStage.error"],
   [/^Sidecar process exited(?:\s*\([^)]*\))?\.?$/i, "jobs.sidecarProcessExited"],
+  [/^Project not found\.?$/i, "projects.studio.offline.notFound"],
 ];
 
 /** Cap huge FastAPI/traceback dumps so the banner stays readable. */
@@ -54,6 +56,8 @@ export function formatUserFacingError(
       return t(key, { defaultValue: raw.trim() });
     }
   }
+  const duplicateImport = formatImportAllFailedMessage(raw, t);
+  if (duplicateImport) return duplicateImport;
   if (isNetworkish(raw)) {
     return t("common.networkError", {
       defaultValue: t("shellMeta.sidecarOffline"),

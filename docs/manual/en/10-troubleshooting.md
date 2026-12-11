@@ -1,59 +1,56 @@
 # Troubleshooting
 
+Each item below is what the screen says and what to do next. The full procedures are in the Projects, Predictions, and Training chapters.
+
 ## The runtime does not start
 
-1. On the **Home** page, click **Restart**.
-2. Wait up to a minute: on the first launch, loading the neural network takes longer.
-3. If the indicators do not turn green, open the **Jobs** section and check the **Errors** tab in the console.
-4. If you move the application to another computer, copy the whole application. Python and the other components are included, so you do not need to install anything separately.
+On **Home** the lamp does not turn green, or you see “Failed to start or run components” or “The operation timed out. Try again or restart the runtime.”
 
-## A recording cannot be added to a project
+1. Click **Restart**.
+2. Wait. The first start says: “Loading orcAI and TensorFlow (first launch may take a minute)…”
+3. If the lamp is still not green, open **Jobs** and the **Errors** tab in the console.
+4. When you move the application to another computer, copy the whole application. Python and the other components are already inside it. You do not install them separately.
 
-The application accepts WAV files in PCM format with a bit depth of 16 to 32 bits. Floating-point files and files with any other bit depth are rejected. A recording is also not added to the table if the file is damaged or its header does not specify a sampling rate: the application does not guess the rate.
+## A recording is not added
+
+The application accepts WAV files only. The screen says: “Only WAV audio files can be uploaded. The file “…” is not supported.” For a folder with no WAV: “The folder “…” contains no WAV files.” If the name is already taken: “a file with this name is already in the project”.
+
+Use another WAV file or another name.
 
 ## Predictions ended with an error
 
-The most likely causes are:
+In **Jobs** the row status is **Failed**. Open the **Log** or **Errors** tab and read the text. Follow that text: put the WAV back if the message says the file is missing; change the channel if the message names a channel. The general launch rules are in the Predictions chapter.
 
-- the WAV file was moved or deleted after it was added to the project;
-- the selected channel does not exist in the recording;
-- the model does not match the project parameters;
-- the disk is out of free space.
+If Sidecar is not reachable, the screen says: “Cannot reach Sidecar. Start the runtime on Home and try again.”
 
-The description of the error is on the **Log** tab in the **Jobs** section.
+## The Snippets indicator is not green
 
-## The “Snippets” indicator is yellow
+The warning title is: “Fewer snippets than orcAI requires.” Each split needs at least `n_batch × batch_size` snippets.
 
-There are fewer snippets than the training settings require: each set needs at least `n_batch × batch size` snippets.
+If there are enough snippets for one full batch, the application lowers `n_batch` for that split to the available number, and the step can still run. To turn the lamp green and match the command line, lower `n_batch` or `batch_size` on wizard step 4, or add annotated recordings.
 
-If there are enough examples for at least one batch, training will start: the application reduces the number of batches automatically. The adjusted values are shown in the task log. For details, see the “Training” chapter, section “If there are not enough snippets”.
-
-To turn the indicator green, do one of the following:
-
-- enter in wizard step 4 the number of batches from the task log, or a smaller number;
-- reduce the batch size;
-- add more annotated recordings.
+If there are fewer snippets than one full batch, `n_batch` cannot be lowered further, and orcAI fails. Lower `n_batch` or `batch_size`, or build the snippets again. See the Training chapter.
 
 ## Not enough disk space
 
-Spectrograms and prepared data take up a lot of space. Delete results you no longer need on the **Projects → Artifacts** tab, or move the project to a drive with more free space.
+The wizard says: “Not enough disk space.” Free some space or move the project to another disk. Delete spare files in Finder. **Projects → Artifacts** lists the folders and opens them. It does not delete files itself.
 
 ## Training was interrupted
 
-The best model saved so far stays in the project’s `models/` folder. If you start training again with the same model name, that folder will be overwritten. To keep the result, give the new model a different name.
+The monitor says: “After stop, the latest checkpoint stays in the model folder.” Recommendation: if you need to keep that result, give the next model another name before you start training again. How a new run works is in the Training chapter.
 
-## Filtering excludes almost nothing
+## Filtering removes almost nothing
 
-By default, the minimum is 0 and there is no maximum, so nothing is excluded. A row named after a class takes priority over the **default** row, even if the limits are the same. Set the durations you need on the **Filtering** tab. The **Example** button fills in the minimum values from the publication, and only for the classes of the built-in model.
+The duration limits are very wide, or they are not set. On the **Filtering** tab, set a minimum and a maximum for the classes you care about. The **Example** button fills in the limits from the publication for the built-in model’s classes. A row named after a class takes priority over the **default** row, even if the limits are the same. The hint is: “Duration-limit example from the publication. No upper limits are set.” For another model: “The example is for the built-in model's classes. Open predictions from orcai-isl-v1 or orcai-nor-v1 to view it.”
 
-## Interface elements do not fit on the screen
+## Interface elements do not fit
 
-Reduce the scale in **Settings → Interface** or enlarge the window. If elements are still cut off, open an issue (see the section “Reporting a problem”) and say in which section and at which scale the problem occurs.
+In **Settings → Interface**, set the scale to 100% or enlarge the window. In a window that is already open, F11 toggles full screen.
 
 ## Reporting a problem
 
-Report problems with the application in the [Issues](https://github.com/macalpine1987/orcAI-Desktop/issues) section of the [orcAI Desktop](https://github.com/macalpine1987/orcAI-Desktop) repository on GitHub. In your report, include:
+Report problems in the [Issues](https://github.com/macalpine1987/orcAI-Desktop/issues) section of the [orcAI Desktop](https://github.com/macalpine1987/orcAI-Desktop) repository. Include:
 
-- the application version (**Help & About → About**) and your operating system;
-- the section and the sequence of actions that led to the problem;
-- for a problem in a task: the task log (**Export log** in the **Jobs** section) and the command from the **Command** tab.
+- the version (**Help & About → About**) and the system;
+- the section and the sequence of actions;
+- for a failed job: the log (**Export log** in **Jobs**) and the line from the **Command** tab.

@@ -49,21 +49,25 @@ def reduce_lr_epochs_until(
 def read_reduce_lr_callback(
     model: Any,
     current_lr: float | None = None,
+    callbacks: list[Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Read Keras ``ReduceLROnPlateau`` after its ``on_epoch_end`` has run."""
-    if model is None:
-        return None
-    callbacks: list[Any] = []
-    for attr in ("callbacks", "_callbacks"):
-        raw = getattr(model, attr, None)
-        if raw is None:
-            continue
-        inner = getattr(raw, "callbacks", None)
-        if isinstance(inner, (list, tuple)):
-            callbacks.extend(inner)
-        elif isinstance(raw, (list, tuple)):
-            callbacks.extend(raw)
-    for cb in callbacks:
+    """Read Keras ``ReduceLROnPlateau`` after its ``on_epoch_end`` has run.
+
+    Keras 3 keeps the list on the ``fit`` call, not on ``Model.callbacks``.
+    Pass that list when it is available.
+    """
+    found: list[Any] = list(callbacks or [])
+    if model is not None:
+        for attr in ("callbacks", "_callbacks"):
+            raw = getattr(model, attr, None)
+            if raw is None:
+                continue
+            inner = getattr(raw, "callbacks", None)
+            if isinstance(inner, (list, tuple)):
+                found.extend(inner)
+            elif isinstance(raw, (list, tuple)):
+                found.extend(raw)
+    for cb in found:
         if type(cb).__name__ != "ReduceLROnPlateau":
             continue
         wait = int(getattr(cb, "wait", 0) or 0)
@@ -405,7 +409,9 @@ def install_train_fit_hook(
             if lr is not None:
                 metrics["learning_rate"] = lr
             reduce_lr = read_reduce_lr_callback(
-                self.model, metrics.get("learning_rate")
+                self.model,
+                metrics.get("learning_rate"),
+                getattr(self, "fit_callbacks", None),
             )
 
             payload = {
@@ -442,6 +448,8 @@ def install_train_fit_hook(
                 cbs = list(kwargs.get("callbacks") or [])
                 if not any(getattr(c, "_desktop_train_monitor", False) for c in cbs):
                     cbs.append(callback)
+                # Keras 3 does not keep this list on the model.
+                callback.fit_callbacks = cbs
                 kwargs["callbacks"] = cbs
                 assert _orig_fit is not None
                 return _orig_fit(self, *args, **kwargs)

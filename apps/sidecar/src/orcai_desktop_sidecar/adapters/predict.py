@@ -225,15 +225,24 @@ def run_predict(job_id: str, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_filter_predictions(job_id: str, params: dict[str, Any]) -> dict[str, Any]:
-    from orcai.predict import filter_predictions_file
+    from orcai_desktop_sidecar.adapters.filter_preview import (
+        require_filter_label_suffix,
+    )
 
     predicted = params.get("predicted_labels") or params.get("predicted_labels_path")
     if not predicted:
         raise ValueError("predicted_labels (path to .txt) is required")
+    # Before importing orcAI: a blank suffix crashes filter_predictions.
+    suffix = require_filter_label_suffix(
+        "*" if "label_suffix" not in params else params.get("label_suffix")
+    )
+
+    from orcai.predict import filter_predictions_file
 
     msgr = _messenger(job_id, params, "Filtering predictions")
     job_params = dict(params)
     job_params["predicted_labels_path"] = predicted
+    job_params["label_suffix"] = suffix
 
     inject: dict[str, Any] = {"msgr": msgr}
     limits = resolve_call_duration_limits(params)

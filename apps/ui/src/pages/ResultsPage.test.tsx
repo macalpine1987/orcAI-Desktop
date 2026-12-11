@@ -12,6 +12,7 @@ const sidecar = vi.hoisted(() => ({
   engineReady: true,
 }));
 const fetchResultsSummary = vi.hoisted(() => vi.fn());
+const fetchProjectSummary = vi.hoisted(() => vi.fn());
 
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual<typeof import("react-router-dom")>(
@@ -32,6 +33,16 @@ vi.mock("../hooks/useSidecarStatus", () => ({
   }),
 }));
 
+vi.mock("../api/projects", async () => {
+  const actual = await vi.importActual<typeof import("../api/projects")>(
+    "../api/projects",
+  );
+  return {
+    ...actual,
+    fetchProjectSummary: (...args: unknown[]) => fetchProjectSummary(...args),
+  };
+});
+
 vi.mock("../api/results", async () => {
   const actual = await vi.importActual<typeof import("../api/results")>("../api/results");
   return {
@@ -40,6 +51,8 @@ vi.mock("../api/results", async () => {
   };
 });
 
+import { clearProjectSummariesForTests } from "../hooks/useProjectSummary";
+import { dropResultsSnapshotsForDirs } from "../lib/resultsSummaryCache";
 import { clearResultsSnapshotsForTests, ResultsPage } from "./ResultsPage";
 
 function row(
@@ -111,9 +124,9 @@ async function flushUi() {
   });
 }
 
-function renderPage() {
+function renderPage(path = "/") {
   return renderWithProviders(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <SaveNoticeProvider>
         <ResultsPage />
       </SaveNoticeProvider>
@@ -125,6 +138,11 @@ describe("Results page · T-6 / regression", () => {
   beforeEach(() => {
     navigateMock.mockReset();
     fetchResultsSummary.mockReset();
+    fetchProjectSummary.mockReset();
+    fetchProjectSummary.mockResolvedValue({
+      results_sources: { predicted: true, filtered: true, annotations: true },
+    });
+    clearProjectSummariesForTests();
     clearResultsSnapshotsForTests();
     sidecar.online = true;
     sidecar.engineReady = true;
@@ -138,6 +156,7 @@ describe("Results page · T-6 / regression", () => {
     expect(fetchResultsSummary).toHaveBeenCalledWith({
       projectDir: "/proj",
       source: "predicted",
+      fresh: true,
     });
     expect(container.querySelector(".results-studio")).toBeTruthy();
     expect(container.querySelector(".results-kpi-value")?.textContent).toBe("1");
@@ -220,6 +239,7 @@ describe("Results page · T-6 / regression", () => {
     expect(fetchResultsSummary).toHaveBeenCalledWith({
       projectDir: "/other",
       source: "predicted",
+      fresh: true,
     });
     expect(container.querySelector(".results-studio")).toBeNull();
     expect(container.textContent).not.toContain("WHISTLE");
@@ -253,13 +273,13 @@ describe("Results page · T-6 / regression", () => {
     sidecar.engineReady = false;
     const offline = renderPage();
     expect(offline.container.textContent).toMatch(/sidecar/i);
-    expect(offline.container.textContent).not.toMatch(/движок orcAI на главной|engine from the Home/i);
+    expect(offline.container.textContent).not.toMatch(/движок orcAI на главной|engine on Home|engine from the Home/i);
     offline.unmount();
 
     sidecar.online = true;
     sidecar.engineReady = false;
     const noEngine = renderPage();
-    expect(noEngine.container.textContent).toMatch(/движок orcAI на главной|engine from the Home/i);
+    expect(noEngine.container.textContent).toMatch(/движок orcAI на главной|engine on Home|engine from the Home/i);
     expect(noEngine.container.querySelector(".results-studio")).toBeNull();
     noEngine.unmount();
   });
@@ -279,5 +299,132 @@ describe("Results page · T-6 / regression", () => {
     expect(second.container.textContent).not.toMatch(/Загрузка|Loading/);
     expect(fetchResultsSummary).toHaveBeenCalledTimes(1);
     second.unmount();
+  });
+
+  it("refetches when recognition or filter drops the saved summary", async () => {
+    let calls = 0;
+    fetchResultsSummary.mockImplementation(() => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(payload("predicted"));
+      return Promise.resolve(
+        payload("predicted", {
+          rows: [
+            row({
+              id: "new-0",
+              label: "BR",
+              kind: "predicted",
+              recording: "new.wav",
+            }),
+          ],
+          summary: {
+            detection_count: 1,
+            recording_count: 1,
+            duration_sec: 1.5,
+            mean_p: 0.9,
+            models: ["orcai-isl-v1"],
+            thresholds: [0.8],
+          },
+        }),
+      );
+    });
+    const { container, unmount } = renderPage();
+    await flushUi();
+    expect(container.textContent).toContain("WHISTLE");
+    expect(calls).toBe(1);
+
+    await act(async () => {
+      dropResultsSnapshotsForDirs(["/proj"]);
+    });
+    await flushUi();
+    expect(calls).toBe(2);
+    expect(fetchResultsSummary).toHaveBeenLastCalledWith({
+      projectDir: "/proj",
+      source: "predicted",
+      fresh: true,
+    });
+    expect(container.textContent).toContain("BR");
+    expect(container.textContent).not.toContain("WHISTLE");
+    unmount();
+  });
+
+  it("a new project in the deleted project's folder does not keep the old rows", async () => {
+    let calls = 0;
+    fetchResultsSummary.mockImplementation(() => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(payload("predicted"));
+      return Promise.resolve(
+        payload("predicted", {
+          scan_dir: "/proj",
+          rows: [
+            row({
+              id: "new-0",
+              label: "BR",
+              kind: "predicted",
+              recording: "new.wav",
+            }),
+          ],
+        }),
+      );
+    });
+    const { container, unmount } = renderPage();
+    await flushUi();
+    expect(container.textContent).toContain("WHISTLE");
+
+    await act(async () => {
+      saveWorkspace({
+        activeProjectId: "p2",
+        projectDir: "/proj",
+        projectName: "New fjord",
+      });
+      await Promise.resolve();
+    });
+    await flushUi();
+    expect(fetchResultsSummary).toHaveBeenLastCalledWith({
+      projectDir: "/proj",
+      source: "predicted",
+      fresh: true,
+    });
+    expect(calls).toBeGreaterThan(1);
+    expect(container.textContent).toContain("BR");
+    expect(container.textContent).not.toContain("WHISTLE");
+    unmount();
+  });
+
+  it("leaves filtered and annotations visible but not clickable when only predictions exist", async () => {
+    fetchProjectSummary.mockResolvedValue({
+      results_sources: { predicted: true, filtered: false, annotations: false },
+    });
+    fetchResultsSummary.mockResolvedValue(payload("predicted"));
+    const { container, unmount } = renderPage();
+    await flushUi();
+    const pills = Array.from(
+      container.querySelectorAll(".results-source-toggle button"),
+    ) as HTMLButtonElement[];
+    const byName = (re: RegExp) =>
+      pills.find((button) => re.test(button.textContent ?? ""));
+    expect(byName(/Распознанные|Predicted/i)?.disabled).toBe(false);
+    const filtered = byName(/После фильтра|Filtered/i);
+    const annotations = byName(/Аннотации|Annotations/i);
+    expect(filtered?.disabled).toBe(true);
+    expect(annotations?.disabled).toBe(true);
+    expect(filtered?.getAttribute("title")).toMatch(/фильтра|filtered/i);
+    await act(async () => {
+      filtered?.click();
+    });
+    expect(fetchResultsSummary).not.toHaveBeenCalledWith(
+      expect.objectContaining({ source: "filtered" }),
+    );
+    unmount();
+  });
+
+  it("leaves Results and returns home when the project has nothing to show", async () => {
+    fetchProjectSummary.mockResolvedValue({
+      results_sources: { predicted: false, filtered: false, annotations: false },
+    });
+    fetchResultsSummary.mockResolvedValue(payload("predicted"));
+    const { unmount } = renderPage("/results");
+    await flushUi();
+    expect(navigateMock).toHaveBeenCalledWith("/", { replace: true });
+    unmount();
   });
 });

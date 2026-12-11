@@ -5,6 +5,19 @@ function findModel(modelId: string, models: OrcaiModel[]): OrcaiModel | undefine
   return models.find((m) => m.id === modelId || m.path === modelId);
 }
 
+/** Catalog row for the Parameters model field: id, path, or the saved model folder. */
+export function matchCatalogModel(
+  modelId: string,
+  models: OrcaiModel[],
+  modelDir?: string,
+): OrcaiModel | undefined {
+  const direct = findModel(modelId, models);
+  if (direct) return direct;
+  const dir = modelDir?.trim();
+  if (!dir) return undefined;
+  return findModel(dir, models);
+}
+
 /** Build sidecar predict params: trained models require `model_dir` (orcAI CLI parity). */
 export function predictJobModelParams(
   modelId: string,

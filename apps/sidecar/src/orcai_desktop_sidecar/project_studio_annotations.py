@@ -197,10 +197,18 @@ def import_annotations(project_id: str, source_paths: list[str]) -> dict[str, An
             failed.append({"path": str(src_path), "error": duplicate_error})
             continue
         dest = dest_dir / src_path.name
+        tmp = dest.with_name(f".{dest.name}.import-tmp")
         try:
             # copy (not copy2): a fresh mtime marks the recording table stale.
-            shutil.copy(src_path, dest)
+            # Write aside, then replace, so a failed copy does not leave a file
+            # that the next import treats as a duplicate.
+            shutil.copy(src_path, tmp)
+            os.replace(tmp, dest)
         except OSError as exc:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
             failed.append({"path": str(src_path), "error": str(exc)})
             continue
         seen_batch.add(name_key)
@@ -261,9 +269,9 @@ def _starter_calls() -> list[str]:
 
 
 def _calls_are_starter(raw_calls: list[str]) -> bool:
+    """True only when ``calls`` is still the init list, in that order."""
     current = [item.strip() for item in raw_calls if item.strip()]
-    starter = _starter_calls()
-    return len(current) == len(set(current)) and set(current) == set(starter)
+    return current == _starter_calls()
 
 
 def adopt_annotation_calls(project_id: str) -> list[str]:

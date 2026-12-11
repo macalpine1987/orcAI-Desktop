@@ -20,6 +20,10 @@ import { stripJobLogForListPoll } from "../lib/jobLogTail";
 import { useSidecarStatus } from "../hooks/useSidecarStatus";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { jobMatchesProjectDir } from "../lib/jobProjectScope";
+import {
+  dropResultsSnapshotsForDirs,
+  resultsDirsAfterLabelJobs,
+} from "../lib/resultsSummaryCache";
 import { JOBS_LIST_POLL_MS } from "../lib/pollIntervals";
 import { isTauri } from "../platform/tauri";
 import { formatUserFacingErrorI18n } from "../lib/userFacingError";
@@ -70,6 +74,10 @@ export function JobsListProvider({
   const scopeRef = useRef(projectDir);
   /** True after first successful fetch for the current project scope (incl. empty). */
   const hydratedRef = useRef(false);
+  /** Statuses already seen for this project. The first list is history. */
+  const knownJobStatusRef = useRef(new Map<string, JobRecord["status"]>());
+  const knownJobScopeRef = useRef<string | null>(null);
+  const knownJobsPrimedRef = useRef(false);
 
   const upsertJob = useCallback((job: JobRecord) => {
     if (!jobMatchesProjectDir(job.params, projectDir)) return;
@@ -224,6 +232,25 @@ export function JobsListProvider({
     const id = window.setInterval(() => void refresh(), intervalMs);
     return () => window.clearInterval(id);
   }, [online, refresh, pollMs, hasActiveJobs]);
+
+  useEffect(() => {
+    const scope = projectDir ?? "";
+    if (knownJobScopeRef.current !== scope) {
+      knownJobScopeRef.current = scope;
+      knownJobStatusRef.current = new Map();
+      knownJobsPrimedRef.current = false;
+    }
+    if (!projectDir || !hydratedRef.current) return;
+    const { next, dirs } = resultsDirsAfterLabelJobs(
+      knownJobStatusRef.current,
+      jobs,
+      knownJobsPrimedRef.current,
+      projectDir,
+    );
+    knownJobStatusRef.current = next;
+    knownJobsPrimedRef.current = true;
+    if (dirs.length > 0) dropResultsSnapshotsForDirs(dirs);
+  }, [jobs, projectDir]);
 
   const failedJobs = useMemo(
     () => jobs.filter((j) => j.status === "failed"),

@@ -4,9 +4,10 @@
 
 /** Directory that contains an existing project folder. */
 export function parentDirOfProject(projectPath: string): string {
-  const normalized = projectPath.replace(/[/\\]+$/, "");
+  const normalized = projectPath.trim().replace(/[/\\]+$/, "");
   const idx = Math.max(normalized.lastIndexOf("/"), normalized.lastIndexOf("\\"));
-  return idx >= 0 ? normalized.slice(0, idx) : normalized;
+  if (idx <= 0) return "";
+  return normalized.slice(0, idx);
 }
 
 /**
@@ -22,7 +23,10 @@ export function initialWizardParent(args: {
   const catalog = (args.projectsRoot ?? "").trim().replace(/[/\\]+$/, "");
   if (catalog) return catalog;
   const active = args.activeProjectPath?.trim();
-  if (active) return parentDirOfProject(active);
+  if (active) {
+    const parent = parentDirOfProject(active);
+    if (parent) return parent;
+  }
   return (args.fallbackRoot ?? "").trim().replace(/[/\\]+$/, "");
 }
 
@@ -41,7 +45,7 @@ export function wizardParentWhenCatalogMissing(args: {
   projectsRoot: string;
   fallbackRoot: string;
 }): string | null {
-  const strip = (value: string) => value.trim().replace(/[/\\]+$/, "");
+  const strip = (value: string) => value.trim().replace(/\\/g, "/").replace(/\/+$/, "");
   const parent = strip(args.parent);
   const catalog = strip(args.projectsRoot);
   const fallback = strip(args.fallbackRoot);

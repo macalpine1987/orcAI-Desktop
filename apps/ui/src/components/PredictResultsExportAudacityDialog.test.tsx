@@ -37,6 +37,9 @@ describe("PredictResultsExportAudacityDialog", () => {
     expect(boxes[0]!.checked).toBe(false);
     expect(boxes[1]!.checked).toBe(true);
     expect(boxes[2]!.checked).toBe(false);
+    expect(root.textContent ?? "").toMatch(
+      /файл меток Audacity|Audacity label file/,
+    );
 
     const selectAll = Array.from(root.querySelectorAll("button")).find((b) =>
       /Выбрать все|Select all/i.test(b.textContent ?? ""),
@@ -52,7 +55,7 @@ describe("PredictResultsExportAudacityDialog", () => {
     });
 
     const confirm = Array.from(root.querySelectorAll("button")).find((b) =>
-      /Экспортировать|Export \(/i.test(b.textContent ?? ""),
+      /Экспортировать метки|Export labels \(/i.test(b.textContent ?? ""),
     );
     expect(confirm).toBeTruthy();
     act(() => {

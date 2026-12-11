@@ -14,7 +14,6 @@ import {
 } from "../lib/interfaceSettings";
 import {
   setLiveLogVerbosity,
-  setLiveLargeWavOptimize,
   type LogVerbosity,
 } from "../lib/integrationSettings";
 import {
@@ -58,7 +57,6 @@ type Preferences = {
   projectsRoot: string;
   spectrogramCacheDir: string;
   jobLogsDir: string;
-  largeWavOptimize: boolean;
   /** Analysis spectrogram (default on). */
   showSpectrogram: boolean;
   setTheme: (theme: Theme) => void;
@@ -74,7 +72,6 @@ type Preferences = {
   setProjectsRoot: (path: string) => void;
   setSpectrogramCacheDir: (path: string) => void;
   setJobLogsDir: (path: string) => void;
-  setLargeWavOptimize: (enabled: boolean) => void;
   setShowSpectrogram: (enabled: boolean) => void;
   resetToFactoryDefaults: () => Promise<void>;
 };
@@ -109,7 +106,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   );
   const [logVerbosity, setLogVerbosityState] = useState(() => {
     setLiveLogVerbosity(boot.logVerbosity);
-    setLiveLargeWavOptimize(boot.largeWavOptimize);
     return boot.logVerbosity;
   });
   const [persistJobLogs, setPersistJobLogsState] = useState(boot.persistJobLogs);
@@ -118,9 +114,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     boot.spectrogramCacheDir,
   );
   const [jobLogsDir, setJobLogsDirState] = useState(boot.jobLogsDir);
-  const [largeWavOptimize, setLargeWavOptimizeState] = useState(
-    boot.largeWavOptimize,
-  );
   const [showSpectrogram, setShowSpectrogramState] = useState(
     boot.showSpectrogram,
   );
@@ -147,10 +140,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setProjectsRootState(h.projectsRoot);
       setSpectrogramCacheDirState(h.spectrogramCacheDir);
       setJobLogsDirState(h.jobLogsDir);
-      setLargeWavOptimizeState(h.largeWavOptimize);
       setShowSpectrogramState(h.showSpectrogram);
       setLiveLogVerbosity(h.logVerbosity);
-      setLiveLargeWavOptimize(h.largeWavOptimize);
       setReady(true);
       const patch = firstLaunchPatch(stored, h);
       if (Object.keys(patch).length > 0) {
@@ -164,7 +155,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   const controllers = usePreferencesControllers({
     notifySaved,
-    showSpectrogram,
     setThemeState,
     setLocaleState,
     setLocaleManualState,
@@ -179,7 +169,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setProjectsRootState,
     setSpectrogramCacheDirState,
     setJobLogsDirState,
-    setLargeWavOptimizeState,
     setShowSpectrogramState,
   });
 
@@ -211,7 +200,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       projectsRoot,
       spectrogramCacheDir,
       jobLogsDir,
-      largeWavOptimize,
       showSpectrogram,
       ...controllers,
     }),
@@ -231,7 +219,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       projectsRoot,
       spectrogramCacheDir,
       jobLogsDir,
-      largeWavOptimize,
       showSpectrogram,
       controllers,
     ],

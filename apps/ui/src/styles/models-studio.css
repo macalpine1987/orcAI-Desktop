@@ -80,7 +80,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px 10px;
+  padding: var(--m16-pad-main, 10px);
 }
 
 .models-page-header-top {
@@ -92,15 +92,17 @@
 
 .models-page-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.5rem;
   font-weight: 600;
+  line-height: 2rem;
   color: var(--foreground);
 }
 
 .models-page-subtitle {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
+  margin: 0.5rem 0 0;
+  max-width: 42rem;
+  font-size: 0.875rem;
+  line-height: 1.625;
   color: var(--foreground-muted);
 }
 
@@ -143,7 +145,7 @@
 .models-error {
   flex: 0 0 auto;
   margin: 0;
-  padding: 8px 14px;
+  padding: 8px var(--m16-pad-main, 10px);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11px;
   color: var(--foreground);
@@ -184,7 +186,7 @@
       var(--m16-row-h, 34px) * var(--models-table-visible-rows)
   );
   overflow: auto;
-  margin: 10px 12px 0;
+  margin: 10px var(--m16-pad-main, 10px) 0;
   border: 1px solid var(--m16-table-rim-outer, #2a2c2f);
   border-radius: calc(var(--studio-radius, 8px) - 2px);
   background: var(--m16-table-well);
@@ -194,7 +196,7 @@
 }
 
 .models-table-body .jobs-table {
-  min-width: 42rem;
+  min-width: 50rem;
 }
 
 .models-col-name {
@@ -210,7 +212,8 @@
 }
 
 .models-col-mba {
-  width: 5.5rem;
+  width: 13.5rem;
+  white-space: nowrap;
 }
 
 .models-col-trained {
@@ -235,22 +238,12 @@
   color: var(--ms-lcd);
 }
 
-/* Reset button chrome so Select matches Jobs action links */
-.models-table-body button.jobs-action-link {
-  margin: 0;
-  padding: 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font: inherit;
-}
-
 .models-desc-panel {
   flex: 0 1 auto;
   min-height: 0;
   /* Tall enough for m15: 3 overview paragraphs + warning; scroll if longer. */
   max-height: min(22rem, 58cqh);
-  margin: 10px 12px 12px;
+  margin: 10px var(--m16-pad-main, 10px) 12px;
   padding: 0.95rem 1rem;
   overflow: auto;
   /* Same card palette as Predict «Параметры запуска» / «Очередь» (.pp-col). */
@@ -323,7 +316,7 @@
   min-height: 0;
   flex-direction: column;
   gap: 10px;
-  margin: 10px 12px 12px 10px;
+  margin: 10px;
   padding: 0.95rem 1rem;
   overflow: auto;
   align-self: stretch;
@@ -392,6 +385,32 @@
   text-align: center;
   white-space: nowrap;
   line-height: 1.15;
+  border-radius: 999px;
+  border-color: #3a3c40;
+  background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+  color: #a8a9ab;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.models-card-actions .ps-btn:hover:not(:disabled):not(.ps-btn-primary) {
+  border-color: #4a4b4e;
+  background: linear-gradient(180deg, #2a2b2d 0%, #1e1f20 100%);
+  color: #d8d9db;
+}
+
+.models-card-actions .ps-btn-primary {
+  border-color: #f2f2f3;
+  background: linear-gradient(180deg, #ffffff 0%, #e8e8ea 100%);
+  color: #0c0d0e;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
+}
+
+.models-card-actions .ps-btn-primary:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: linear-gradient(180deg, #ffffff 0%, #f2f2f3 100%);
+  color: #0c0d0e;
 }
 
 .models-test-head {
@@ -416,7 +435,7 @@
 }
 
 .models-notice {
-  margin: 0 14px 8px;
+  margin: 0 var(--m16-pad-main, 10px) 8px;
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.4;

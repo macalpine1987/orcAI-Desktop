@@ -1,78 +1,96 @@
-# Getting Started
+# Getting started
 
-## About the application
+## What the application does
 
-orcAI Desktop is a graphical interface for orcAI 3.0.4, a tool for automatic recognition of killer whale acoustic signals. With the application you can:
+orcAI Desktop is a graphical interface for orcAI 3.0.5, a tool that finds and classifies killer whale acoustic signals in recordings. In the application you can:
 
-- create projects and add audio recordings to them;
-- recognize signals in recordings using pretrained models;
-- review results on a spectrogram and export them for further analysis;
+- create projects and add audio recordings;
+- run predictions on recordings with ready-made models;
+- review the results on a spectrogram and export them;
 - train and fine-tune your own models.
 
-The computations are performed by the same orcAI that you use on the command line. Projects created in the application can be opened in a terminal, and the other way around. To see the exact command behind any run, open the **Command** tab in the console of the **Jobs** section.
+The application runs the same orcAI engine as the command line. A project created in the application opens in a terminal, and the other way around, without any conversion. The exact command of any run is on the **Command** tab in the **Jobs** console.
 
-## System requirements and installation
-
-Application version: orcAI Desktop 1.0.5. The primary release targets macOS (Apple silicon); this build runs on Windows.
-
-Computations run on the central processor (CPU) by default. You can switch to the graphics processor (GPU; Metal on macOS) in **Settings → Runtime**. There is no fixed minimum for memory (RAM). Training a model takes from a few hours to a day and requires tens of gigabytes of free disk space (see the “Training” chapter).
-
-The application is distributed as a self-contained package: Python and all other components are included. On macOS, copy the whole application package (`.app`), for example to your Applications folder. On Windows, install or copy this build’s distribution as a whole (no separate system Python).
+The application version is **1.0.5**. The same number is shown in **Help & About → About**. The build is for macOS (Apple silicon).
 
 ## Conventions
 
 | Formatting | Meaning |
 |------------|---------|
-| **Bold** | Names of sections, tabs, buttons, and interface fields |
-| `Monospace` | File and folder names, orcAI commands and parameters, class codes |
-| “Quotation marks” | Chapter titles and values you select from a list |
+| **Bold** | Sections, tabs, buttons, and fields |
+| `Monospace` | File and folder names, orcAI commands and flags, class codes |
+| "Quotation marks" | Chapter titles, values you pick from a list, and messages of the application |
 
-> **Note.** Additional information. You can complete the procedure without it.
+A warning without which a step fails or data is lost is a separate paragraph. It starts with **Important.**
 
-> **Important.** A condition without which the procedure fails or causes data loss.
+## Sections of the application
 
-## First launch
+| Section | Purpose |
+|---------|---------|
+| **Home** | Starting and stopping Sidecar and the orcAI engine |
+| **Projects** | Creating projects, recordings, annotations, parameters |
+| **Predictions** | Running predictions, reviewing signals on a spectrogram, filtering |
+| **Training Pipeline** | The training wizard and the pipeline steps |
+| **Models** | Models, their tests, and the choice of a model for predictions |
+| **Results** | The summary of the project |
+| **Jobs** | The history of runs and the console |
+| **Settings** | Interface language and runtime |
+| **Help & About** | The user guide, the version, and the license |
 
-When the application opens, the Sidecar service and the orcAI engine are stopped, so no heavy computation is running. To get started:
+Until a project is selected, **Predictions**, **Training Pipeline**, **Models**, **Results**, and **Jobs** are unavailable. See the "Projects" chapter.
 
-1. On the **Home** page, click **Start**. This launches the Sidecar service (the intermediary between the interface and orcAI) and the orcAI engine (the process that performs the computations).
-2. Wait until the indicators in the “Runtime” block turn green. This usually takes from a few seconds to a minute.
-3. Go to the **Projects** section and create a new project or open an existing one.
+## First launch {#first-launch}
 
-To start the runtime automatically when the application opens, turn on **Start engine on launch** (**Settings → Runtime**). This option is off by default.
+When the application opens, Sidecar (the API service of the application) and the orcAI engine are stopped, and progress is at zero.
 
-The built-in models `orcai-isl-v1` and `orcai-nor-v1` are part of the application; you do not need to download them separately.
+1. On the **Home** page, click **Start**. Sidecar and the orcAI engine start.
+2. Wait for the green lamp: "Sidecar (API) and orcAI engine are running." The first start can take about a minute.
+3. Open **Projects** and create a project, or connect a folder that is already a project.
+
+To start the runtime together with the application, turn on **Start engine on launch** in **Settings → Runtime**. The switch is off by default.
+
+The built-in models `orcai-isl-v1` and `orcai-nor-v1` are already part of the application. You do not need to download them.
+
+Computation uses the CPU by default. To use the GPU, choose it in **Settings → Runtime**. The application sets no minimum amount of memory. Training time and disk use depend on your recordings: the wizard shows an estimate (see the "Training" chapter).
 
 ## Main workflows
 
-### Recognizing signals in recordings
+### Predictions on recordings
 
-1. In the **Projects** section, add your WAV files.
-2. In the **Predictions** section, on the **Parameters** tab, select a model and files, then click **Start recognition**.
-3. On the **Analysis** tab, review the detected signals on the spectrogram.
-4. If needed, remove signals that are too short or too long on the **Filtering** tab.
+1. In **Projects**, create a project with the goal "Predictions" or "Full cycle" and add WAV files (see "Project goal" in the "Projects" chapter).
+2. In **Predictions**, on the **Parameters** tab, choose a model and files, then click **Start predictions**.
+3. On the **Analysis** tab, review the signals on the spectrogram.
+4. To remove signals that are too short or too long, open the **Filtering** tab.
+
+The summary of the project is in **Results**. The history of runs is in **Jobs**.
 
 ### Training your own model
 
-1. In the **Projects** section, create a project with the goal “Model training” or “Full cycle”. Add WAV files and `.txt` annotation files; each annotation file must have the same name as its recording.
-2. In the **Training Pipeline** section, open the training wizard and complete its five steps.
-3. In the **Models** section, evaluate the model and assign it for recognition.
+1. In **Projects**, create a project with the goal "Model training" or "Full cycle". Add WAV files and `.txt` annotation files. The annotation name must match the recording name.
+2. In **Training Pipeline**, open the wizard and go through its steps.
+3. In **Models**, check the test and click **Use** to take the model for predictions.
 
-> **Important.** The training wizard and the pipeline steps that need annotations are unavailable until the project contains at least one annotation whose name matches a recording. See the “Training” chapter, section “Preparing the data”.
-
-A summary across all recordings in the project is available in the **Results** section. The history of runs is in the **Jobs** section.
+**Important.** Steps that need annotations do not start until at least one recording has a paired `.txt`. See the "Training" chapter.
 
 ## Interface language
 
-Select the interface and help language in **Settings → Interface**. Class codes (`WHISTLE`, `BUZZ`, and others), file names, and orcAI commands are not translated, so that you can match them with the orcAI documentation and scientific publications.
+The language of the interface and the help is set in **Settings → Interface**. English is the default. Class codes (`WHISTLE`, `BUZZ`, and others), file names, and orcAI commands are not translated.
 
 ## Help & About {#help-section}
-The **Help & About** section in the sidebar has three tabs:
 
-- **Manual**: this document;
-- **About**: version and authors;
-- **License**: terms of use.
+The **Help & About** item in the sidebar has three tabs:
 
-The **Help** button in the top right corner of every section opens the manual chapter for the current screen.
+- **User guide**: this text;
+- **About**: the version and the authors;
+- **License**: the terms of CC BY-SA 4.0.
 
-The application is distributed under the CC BY-SA 4.0 license. Information about third-party components is in the `THIRD_PARTY_LICENSES` file in the application package.
+In the top-right corner of the main sections, the **Help & About** control (a ? mark) opens the chapter for the current screen. The **Help & About** page itself does not have this control.
+
+The application is distributed under the CC BY-SA 4.0 license. Third-party components are listed in the `THIRD_PARTY_LICENSES` file inside the application package.
+
+## If something goes wrong
+
+| Message | What to do |
+|---------|-----------|
+| Start components first | Open **Home**, click **Start**, and wait until Sidecar and the orcAI engine are ready |
+| Requires the orcAI engine (Home → "Start") | Start the engine on **Home** |

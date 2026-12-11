@@ -548,6 +548,16 @@
   min-width: 0;
 }
 
+/* Shared modal footer: cancel on the left, commit on the right. */
+.modal-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
 /* Press on every button. `translate` and `scale` sit beside `transform`,
    so a control that already scales or recenters keeps that motion. */
 @keyframes button-press {

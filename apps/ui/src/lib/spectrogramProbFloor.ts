@@ -15,7 +15,9 @@ export function floorPercentToConfidenceFraction(percent: number): number {
 
 /** orcAI mean_p is 0..1; some rows may already be 0..100. */
 export function meanPToPercent(meanP: number): number {
-  return meanP <= 1 ? meanP * 100 : meanP;
+  const pct = meanP <= 1 ? meanP * 100 : meanP;
+  // 0.07 * 100 is 7.000000000000001 and would clear a floor of 7.
+  return Math.round(pct * 1e6) / 1e6;
 }
 
 export function segmentPassesProbabilityFloor(

@@ -213,14 +213,19 @@ function annotationLampCounts(
   if (typeof line.paired_files !== "number") {
     const annotated = Number.isFinite(line.annotated) ? Math.max(0, line.annotated) : 0;
     const total = Number.isFinite(line.total) ? Math.max(0, line.total) : 0;
-    return { paired: annotated, total };
+    return { paired: capCount(annotated, total), total };
   }
   const paired = pairedAnnotationCount(line);
   const wav = Number.isFinite(lines.recordings.wav_count)
     ? Math.max(0, lines.recordings.wav_count)
     : 0;
   const tableTotal = Number.isFinite(line.total) ? Math.max(0, line.total) : 0;
-  return { paired, total: wav > 0 ? wav : tableTotal };
+  const total = wav > 0 ? wav : tableTotal;
+  return { paired: capCount(paired, total), total };
+}
+
+function capCount(count: number, total: number): number {
+  return total > 0 ? Math.min(count, total) : count;
 }
 
 /**
@@ -263,7 +268,11 @@ function predictionsNeedingFilter(
 export function nextStepsFromSummary(summary: ProjectSummary, focus: ProjectFocus): NextStep[] {
   const lines = summary.readiness_lines;
   const remaining = Math.max(0, lines.predict.total - lines.predict.predicted);
-  const paired = pairedAnnotationCount(lines.annotations);
+  const wavs = Number.isFinite(lines.recordings.wav_count)
+    ? Math.max(0, lines.recordings.wav_count)
+    : 0;
+  const pairedRaw = pairedAnnotationCount(lines.annotations);
+  const paired = wavs > 0 ? Math.min(pairedRaw, wavs) : pairedRaw;
   const annotationGap = recordingsMissingPairedAnnotation(lines);
   const needsFilter = predictionsNeedingFilter(lines);
   const steps: NextStep[] = [];
@@ -390,6 +399,8 @@ export function trainWizardBlockedByAnnotations(
 ): boolean {
   const line = summary?.readiness_lines.annotations;
   if (!line) return true;
-  if (typeof line.paired_files === "number") return line.paired_files <= 0;
-  return line.annotated <= 0;
+  if (typeof line.paired_files === "number") {
+    return !Number.isFinite(line.paired_files) || line.paired_files <= 0;
+  }
+  return !Number.isFinite(line.annotated) || line.annotated <= 0;
 }

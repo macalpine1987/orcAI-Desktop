@@ -178,6 +178,15 @@ export type ProjectSummary = {
       model_name: string | null;
     };
   };
+  /**
+   * Whether Results would list at least one file of each kind.
+   * Absent or null until the sidecar has scanned; the section stays open then.
+   */
+  results_sources?: {
+    predicted: boolean;
+    filtered: boolean;
+    annotations: boolean;
+  } | null;
   /** Advisory file gaps for shell banner (optional on older sidecars). */
   data_health?: ProjectDataHealth;
   next_actions: ProjectNextAction[];

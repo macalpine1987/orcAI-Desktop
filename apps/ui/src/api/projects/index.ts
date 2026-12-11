@@ -21,7 +21,7 @@ export {
   fetchProjectRecordingTable,
   setProjectRecordingChannel,
   fetchProjectAnnotations,
-  importProjectAnnotations,
+  importProjectAnnotationsJob,
   deleteProjectAnnotations,
   fetchProjectArtifacts,
   fetchProjectParameters,

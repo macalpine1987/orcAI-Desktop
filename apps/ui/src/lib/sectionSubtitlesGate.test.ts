@@ -47,13 +47,13 @@ describe("section subtitles", () => {
       "Запуск среды, текущий проект и последние задачи.",
     );
     expect(en.home.subtitle).toBe(
-      "Start the runtime, the current project, and recent jobs.",
+      "Runtime, current project, and recent jobs.",
     );
 
     expect(ru.projects.studio.subtitle).toEqual({
       none: "Создайте проект или откройте готовую папку.",
       empty: "Проект создан. Добавьте записи.",
-      field: "Распознавание без разметки записей.",
+      field: "Распознавание без аннотаций.",
       lab: "Обучение по записям и аннотациям.",
       full: "Распознавание и обучение в этом проекте.",
       wizard: "Цель работы, имя и каталог нового проекта.",
@@ -61,7 +61,7 @@ describe("section subtitles", () => {
     expect(en.projects.studio.subtitle).toEqual({
       none: "Create a project or open an existing folder.",
       empty: "Project created. Add recordings.",
-      field: "Predictions without labeled recordings.",
+      field: "Predictions without annotations.",
       lab: "Training from recordings and annotations.",
       full: "Predictions and training in this project.",
       wizard: "Work goal, name, and folder for a new project.",
@@ -133,9 +133,11 @@ describe("section subtitles", () => {
       "Predictions and training in this project.",
     );
     expect(ru.projects.studio.empty.labHint).toBe(
-      "Распознавание тоже можно запустить.",
+      "Для распознавания измените цель проекта на «Распознавание» или «Полный цикл».",
     );
-    expect(en.projects.studio.empty.labHint).toBe("Predictions can be run too.");
+    expect(en.projects.studio.empty.labHint).toBe(
+      "To run predictions, change the project goal to Predictions or Full cycle.",
+    );
     expect(ru.home.readinessHint).toBe("Состояние файлов проекта.");
     expect(en.home.readinessHint).toBe("State of the project files.");
     expect(ru.monitor.subtitle).toBe(
@@ -145,11 +147,44 @@ describe("section subtitles", () => {
       "Per-epoch metrics, checkpoint, and stop.",
     );
     expect(ru.projects.studio.empty.fullHint).toBe(
-      "Распознавание и обучение доступны в одном каталоге; подсказки следуют за артефактами.",
+      "Распознавание и обучение доступны в одной папке; подсказки следуют за артефактами.",
     );
     expect(en.projects.studio.empty.fullHint).toBe(
       "Predictions and training share one folder; hints follow the artifacts.",
     );
+  });
+
+  it("section titles and subtitles share one size", () => {
+    const headers = [
+      "pages/HomePage.tsx",
+      "pages/ProjectsPage.tsx",
+      "pages/PredictPage.tsx",
+      "pages/PipelinePage.tsx",
+      "pages/ResultsPage.tsx",
+      "pages/JobsPage.tsx",
+      "pages/SettingsPage.tsx",
+      "pages/HelpPage.tsx",
+      "components/ModelsStudio.tsx",
+    ];
+    for (const rel of headers) {
+      const src = readFileSync(join(uiRoot, "src", rel), "utf8");
+      expect(src, rel).toContain("text-2xl font-semibold text-foreground");
+      expect(src, rel).toContain("text-sm leading-relaxed text-foreground-muted");
+    }
+    const models = readFileSync(
+      join(uiRoot, "src/styles/models-studio.css"),
+      "utf8",
+    );
+    expect(models).toMatch(/\.models-page-title\s*\{[^}]*font-size:\s*1\.5rem/s);
+    expect(models).toMatch(
+      /\.models-page-subtitle\s*\{[^}]*font-size:\s*0\.875rem/s,
+    );
+    const monitor = readFileSync(
+      join(uiRoot, "src/styles/train-monitor.css"),
+      "utf8",
+    );
+    expect(monitor).toMatch(/\.tm-title\s*\{[^}]*font-size:\s*1\.5rem/s);
+    expect(monitor).toMatch(/\.tm-subtitle\s*\{[^}]*font-size:\s*0\.875rem/s);
   });
 
   it("leaves training and results section lines unchanged", () => {
@@ -157,13 +192,13 @@ describe("section subtitles", () => {
       "Конвейер orcAI: подготовка данных, обучение и тестирование модели.",
     );
     expect(en.pages.pipeline.description).toBe(
-      "orcAI pipeline: data prep, model training, and testing.",
+      "orcAI pipeline: data preparation, model training, and testing.",
     );
     expect(ru.pages.results.description).toBe(
       "Сводка детекций по проекту, сверка с аннотациями и экспорт.",
     );
     expect(en.pages.results.description).toBe(
-      "Project detection summary, annotation check, and export.",
+      "Project detection summary, comparison with annotations, and export.",
     );
   });
 });

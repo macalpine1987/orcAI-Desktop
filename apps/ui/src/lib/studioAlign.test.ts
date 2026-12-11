@@ -12,19 +12,26 @@ function read(rel: string): string {
 }
 
 describe("studio alignment", () => {
-  it("pins Help to 10px from the panel corner", () => {
-    const css = read("styles/studio.css");
-    expect(css).toContain(
-      ".home-page-header > .page-help-btn,\n  .projects-page-header > .page-help-btn",
-    );
-    expect(css).toContain(
-      "transform: translate(calc(1.25rem - 10px), calc(10px - 1.25rem));",
-    );
-    expect(css).toContain(".predict-page-header .page-help-btn");
-    expect(css).toContain(".results-page-header > .page-help-btn");
-    expect(css).toContain(".models-page-header .page-help-btn");
-    expect(css).toContain(".tw-header .page-help-btn");
-    expect(css).toContain("transform: translate(calc(12px - 10px), 0);");
+  it("uses the same 10px inset for every section title", () => {
+    const inset = "var(--m16-pad-main, 10px)";
+    const titled = [
+      [read("styles/home.css"), ".home-page-header"],
+      [read("styles/projects-studio.css"), ".projects-page-header"],
+      [read("styles/predict-params.css"), ".predict-page-header"],
+      [read("styles/results-studio.css"), ".results-page-header"],
+      [read("styles/models-studio.css"), ".models-page-header"],
+      [read("styles/train-wizard.css"), ".tw-header"],
+      [read("styles/jobs-console.css"), ".jobs-work-panel .jobs-page-header"],
+      [read("styles/settings-interface.css"), ".settings-work-panel .settings-page-header"],
+      [read("styles/help-studio.css"), ".help-work-panel .help-page-header"],
+      [read("styles/pipeline-studio.css"), ".pp-work-panel .pp-page-header"],
+    ] as const;
+    for (const [css, selector] of titled) {
+      const block = css.slice(css.indexOf(selector));
+      expect(block.startsWith(selector), selector).toBe(true);
+      expect(block.slice(0, 280), selector).toContain(`padding: ${inset}`);
+    }
+    expect(read("styles/studio.css")).not.toContain("translate(calc(1.25rem - 10px)");
   });
 
   it("centers the opacity caption on the track and leaves zoom and volume centered", () => {
@@ -36,6 +43,45 @@ describe("studio alignment", () => {
     );
     expect(css).toContain("left: calc(0.1rem + 0.875rem + 0.3rem)");
     expect(css).toContain("right: calc(0.1rem + 2.25rem + 0.3rem)");
+  });
+
+  it("rounds Predict command and page buttons like the section tabs", () => {
+    const params = read("styles/predict-params.css");
+    expect(params).toContain(".pp-params-layout .pp-btn");
+    expect(params).toContain(".predict-filter-m05-foot .pp-btn");
+    expect(params).toContain(".predict-tabs-toolbar .predict-results-page-btn");
+    expect(params).toMatch(
+      /\.pp-params-layout \.pp-btn,\s*\.predict-filter-m05-foot \.pp-btn \{[^}]*border-radius:\s*999px/s,
+    );
+    expect(params).toMatch(
+      /\.pp-params-layout \.pp-btn,\s*\.predict-filter-m05-foot \.pp-btn \{[^}]*height:\s*2\.35rem/s,
+    );
+    expect(params).toMatch(
+      /\.predict-tabs-toolbar \.predict-results-page-btn,[\s\S]*?border-radius:\s*999px/,
+    );
+    expect(params).toMatch(
+      /\.predict-tabs-toolbar > \.predict-tabs-m03\s*\{[^}]*border-radius:\s*999px/s,
+    );
+  });
+
+  it("rounds pipeline edit, export, and cancel-plan buttons like the other capsules", () => {
+    const pipeline = read("styles/pipeline-studio.css");
+    expect(pipeline).toMatch(
+      /\.app-viewport--pipeline-studio \.pp-param-actions \.settings-path-btn,\s*\.app-viewport--pipeline-studio \.pp-plan-banner > \.pp-btn \{[^}]*border-radius:\s*999px/s,
+    );
+  });
+
+  it("rounds training-wizard action buttons like the other section capsules", () => {
+    const wizard = read("styles/train-wizard.css");
+    expect(wizard).toMatch(
+      /\.tw-page \.pp-btn,[\s\S]*?\.tw-syn-modal \.ps-btn \{[^}]*border-radius:\s*999px/s,
+    );
+    expect(wizard).toMatch(
+      /\.tw-page \.pp-btn \{[^}]*height:\s*2\.35rem/s,
+    );
+    expect(wizard).toMatch(
+      /\.tw-page \.pp-btn-primary \{[^}]*#0c0d0e/s,
+    );
   });
 
   it("aligns Analysis chrome with the Results button (same 8px as Filter)", () => {
@@ -106,7 +152,13 @@ describe("studio alignment", () => {
       /\.analysis-segment-rail-studio-labels\s*\{[^}]*border-radius:\s*0\.75rem/s,
     );
     expect(css).toMatch(
-      /\.analysis-segment-rail-studio-fileframe-wrap\s*\{[^}]*flex:\s*0 0 18rem/s,
+      /\.analysis-segment-rail-studio-fileframe-wrap\s*\{[^}]*max-width:\s*18rem/s,
+    );
+    expect(css).toMatch(
+      /\.analysis-segment-rail-studio-fileframe-wrap\s*\{[^}]*min-width:\s*0/s,
+    );
+    expect(css).toMatch(
+      /\.analysis-segment-rail-studio-file-end\s*\{[^}]*overflow:\s*hidden/s,
     );
     expect(css).toMatch(
       /\.analysis-segment-rail-studio-file-end\s+\.analysis-segment-rail-studio-labels\s*\{[^}]*margin-left:\s*auto/s,
@@ -154,6 +206,12 @@ describe("studio alignment", () => {
       ".predict-logic-studio-view-tools .predict-logic-transport-btn svg",
     );
     expect(css).toContain("width: 1.4rem");
+    expect(css).toMatch(
+      /\.predict-results-classes-tools-reset \{[^}]*padding:\s*0;/s,
+    );
+    expect(css).toMatch(
+      /\.predict-results-classes-tools-reset svg \{[^}]*width:\s*1\.4rem;/s,
+    );
     expect(css).not.toContain(".predict-logic-sliders-reset-btn svg");
     expect(css).toContain(
       ".predict-logic-hand-btn:not([aria-pressed=\"true\"])",
@@ -177,5 +235,21 @@ describe("studio alignment", () => {
     expect(en.pipeline.manualHint).toBe(
       "or run steps by hand — check orcai_parameter.json in Project parameters first",
     );
+  });
+
+  it("rounds Advanced and Choose JSON on the Parameters tab", () => {
+    const css = read("styles/predict-params.css");
+    expect(css).toMatch(
+      /\.pp-field-row--channel \.pp-channel-advanced\s*\{[^}]*border-radius:\s*999px/s,
+    );
+    expect(css).toMatch(
+      /\.pp-toggle-actions \.ps-btn\s*\{[^}]*border-radius:\s*999px/s,
+    );
+    const panel = read("components/predictParams/PredictParamsLaunchPanel.tsx");
+    expect(panel).toContain("pp-channel-advanced");
+    expect(panel).toContain('t("predict.advancedOpen")');
+    expect(panel).toContain('t("predict.run.pickJson")');
+    expect(panel).toContain('t("predict.run.resetDefaults")');
+    expect(panel).toContain("pp-toggle-actions");
   });
 });

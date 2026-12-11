@@ -1,12 +1,15 @@
 /** Equivalences persist chain for TrainWizard (move-only extract). */
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
+  useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
 } from "react";
+import { pathExists } from "../api/fs";
 import { writeTextFile } from "../api/filterPreview";
 import { joinFsPath } from "../lib/joinFsPath";
 import {
@@ -37,6 +40,7 @@ export function useTrainWizardEquivalences({
 }: Args): {
   equivalencesGenRef: MutableRefObject<number>;
   synonymRuleCount: number;
+  equivalencesFileExists: boolean;
   persistEquivalences: (
     map?: EquivalencesMap,
     fromDraft?: TrainWizardDraft,
@@ -48,6 +52,32 @@ export function useTrainWizardEquivalences({
   const equivalencesGenRef = useRef(0);
   /** Serialize disk writes so an older persist cannot finish after a newer one. */
   const equivalencesPersistChainRef = useRef(Promise.resolve());
+  const equivalencesRelRef = useRef(draft.equivalencesRel);
+  equivalencesRelRef.current = draft.equivalencesRel;
+  const existsCheckGen = useRef(0);
+  const [equivalencesFileExists, setEquivalencesFileExists] = useState(false);
+
+  const equivalencesRel = (draft.equivalencesRel || "call_equivalences.json").replace(
+    /^\.\//,
+    "",
+  );
+
+  useEffect(() => {
+    const gen = ++existsCheckGen.current;
+    if (!projectDir) {
+      setEquivalencesFileExists(false);
+      return;
+    }
+    void (async () => {
+      try {
+        const path = await joinFsPath(projectDir, equivalencesRel);
+        const ok = await pathExists(path);
+        if (existsCheckGen.current === gen) setEquivalencesFileExists(ok);
+      } catch {
+        if (existsCheckGen.current === gen) setEquivalencesFileExists(false);
+      }
+    })();
+  }, [projectDir, equivalencesRel]);
 
   const synonymRuleCount = useMemo(
     () => countSynonymRules(draft.equivalencesMap),
@@ -75,6 +105,14 @@ export function useTrainWizardEquivalences({
         );
         const path = await joinFsPath(projectDir, eqRel);
         await writeTextFile(path, formatEquivalencesJson(merged));
+        const stillRel = (equivalencesRelRef.current || "call_equivalences.json").replace(
+          /^\.\//,
+          "",
+        );
+        if (stillRel === eqRel) {
+          existsCheckGen.current += 1;
+          setEquivalencesFileExists(true);
+        }
         // Do not clobber a newer in-memory edit that landed while we were writing.
         setDraft((d) =>
           equivalencesGenRef.current !== genAtPersist
@@ -129,6 +167,7 @@ export function useTrainWizardEquivalences({
   return {
     equivalencesGenRef,
     synonymRuleCount,
+    equivalencesFileExists,
     persistEquivalences,
     synonymsByClass,
     commitClassSynonyms,

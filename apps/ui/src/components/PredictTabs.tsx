@@ -27,7 +27,7 @@ export function PredictTabs({
     badgeTitle?: string;
     disabled?: boolean;
     disabledTitle?: string;
-    /** Amber pulse (pipeline / train-wizard hint style). */
+    /** Yellow pulse on the label when analysis is ready and this tab is not selected. */
     hint?: boolean;
   }[];
   disabled?: boolean;
@@ -103,7 +103,7 @@ export function PredictTabs({
                   }${tab.hint && !selected ? " predict-tab--hint" : ""} disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40`
             }
           >
-            <span className="truncate">{tab.label}</span>
+            <span className="predict-tab-label truncate">{tab.label}</span>
             {tab.badge ? (
               <span
                 title={tab.badgeTitle}

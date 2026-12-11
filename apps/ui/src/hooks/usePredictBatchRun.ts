@@ -2,6 +2,7 @@ import { formatUserFacingErrorRequired } from "../lib/userFacingError";
 import { notifyAnalysisRunComplete } from "../lib/analysisRunSummary";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { pathExists } from "../api/fs";
 import { cancelJob, createPredictJob } from "../api/jobs";
 import {
   canUseCsvPredictBatch,
@@ -97,7 +98,11 @@ export function usePredictBatchRun({
     );
     const channel = Math.max(1, Math.floor(draftSettings.channel) || 1);
     const tablePath = recordingTablePath.trim();
-    const useCsvBatch = canUseCsvPredictBatch(pending, tablePath);
+    const useCsvBatch = canUseCsvPredictBatch(
+      pending,
+      tablePath,
+      recordingTableRows,
+    );
 
     let done = 0;
     let succeeded = 0;
@@ -171,6 +176,7 @@ export function usePredictBatchRun({
         trackJobInLab(job);
         currentBatchJobIdRef.current = job.id;
 
+        let livePatchTicket = 0;
         const finished = await waitForJobTerminal(
           job.id,
           () => batchCancelRef.current,
@@ -182,33 +188,55 @@ export function usePredictBatchRun({
                   predictBatchProgressUnits(parsed, live.progress),
                   pending.length,
                 );
-                const patches = predictFileQueuePatchesFromLog(
-                  pending,
-                  parsed,
-                  (file) =>
-                    expectedPredictOutputPath(
-                      file.path,
-                      channelForQueueFile(file, recordingTableRows, channel),
-                      draftSettings.model,
-                      modelLabel,
-                      draftSettings.outputPath,
-                      { csvBatch: true },
-                    ),
-                );
-                let next: PredictQueue | null = currentQueue;
-                for (const patch of patches) {
-                  next = patchPredictQueueFile(
-                    patch.name,
-                    {
-                      status: patch.status,
-                      ...(patch.labelPath
-                        ? { labelPath: patch.labelPath, error: undefined }
-                        : { error: undefined }),
-                    },
-                    next,
+                const ticket = ++livePatchTicket;
+                const inferLabelPath = (file: (typeof pending)[number]) =>
+                  expectedPredictOutputPath(
+                    file.path,
+                    channelForQueueFile(file, recordingTableRows, channel),
+                    draftSettings.model,
+                    modelLabel,
+                    draftSettings.outputPath,
+                    { csvBatch: true },
                   );
-                }
-                if (next) publishQueue(next);
+                void (async () => {
+                  const ready = new Map<string, boolean>();
+                  await Promise.all(
+                    pending.map(async (file) => {
+                      const label = file.labelPath?.trim() || inferLabelPath(file);
+                      if (!label) {
+                        ready.set(file.name, false);
+                        return;
+                      }
+                      try {
+                        ready.set(file.name, await pathExists(label));
+                      } catch {
+                        ready.set(file.name, false);
+                      }
+                    }),
+                  );
+                  if (ticket !== livePatchTicket || batchCancelRef.current) return;
+                  const patches = predictFileQueuePatchesFromLog(
+                    pending,
+                    parsed,
+                    inferLabelPath,
+                    (file) => ready.get(file.name) === true,
+                  );
+                  let next: PredictQueue | null = currentQueue;
+                  for (const patch of patches) {
+                    next = patchPredictQueueFile(
+                      patch.name,
+                      {
+                        status: patch.status,
+                        ...(patch.labelPath
+                          ? { labelPath: patch.labelPath, error: undefined }
+                          : { error: undefined }),
+                      },
+                      next,
+                    );
+                  }
+                  if (ticket !== livePatchTicket) return;
+                  if (next) publishQueue(next);
+                })();
               } else if (typeof live.progress === "number" && live.progress >= 0) {
                 updateBatchProgress(
                   Math.min(pending.length, live.progress * pending.length),
@@ -219,6 +247,7 @@ export function usePredictBatchRun({
           },
         );
         currentBatchJobIdRef.current = null;
+        livePatchTicket += 1;
 
         const rawFiles = finished.result?.files;
         const results: PredictBatchFileResult[] = Array.isArray(rawFiles)

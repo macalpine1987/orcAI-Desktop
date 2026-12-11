@@ -7,11 +7,7 @@ import {
   normalizeClassColor,
 } from "../lib/classColors";
 import { colorForLabel } from "../lib/labelColors";
-import {
-  formatDurationHm,
-  sanitizeWizardDataPaths,
-  wizardPathAbsolute,
-} from "./defaults";
+import { formatDurationHm, wizardPathAbsolute } from "./defaults";
 import type { ClassStatRow, TrainWizardDraft } from "./types";
 
 type Props = {
@@ -24,6 +20,7 @@ type Props = {
   selectedCalls: string[];
   disabledClasses: ClassStatRow[];
   synonymRuleCount: number;
+  equivalencesFileExists: boolean;
   synonymsByClass: Record<string, string[]>;
   classColorOverrides: Record<string, string>;
   colorsEditable: boolean;
@@ -34,7 +31,6 @@ type Props = {
   browsePath: (
     field: "recordingTableRel" | "annotationsRel" | "equivalencesRel",
   ) => void;
-  onOpenSynonyms: () => void;
 };
 
 export function TrainWizardDataStep({
@@ -47,6 +43,7 @@ export function TrainWizardDataStep({
   selectedCalls,
   disabledClasses,
   synonymRuleCount,
+  equivalencesFileExists,
   synonymsByClass,
   classColorOverrides,
   colorsEditable,
@@ -55,7 +52,6 @@ export function TrainWizardDataStep({
   setClassColor,
   commitClassSynonyms,
   browsePath,
-  onOpenSynonyms,
 }: Props) {
   const { t } = useTranslation();
   const inheritedLocked = false;
@@ -68,7 +64,7 @@ export function TrainWizardDataStep({
           [
             {
               field: "recordingTableRel" as const,
-              label: "recordingTable",
+              label: "recordingTable" as const,
               hint: t("wizard.recordingTableHint", {
                 total: totalRec,
                 annotated,
@@ -77,8 +73,18 @@ export function TrainWizardDataStep({
             },
             {
               field: "annotationsRel" as const,
-              label: "annotations",
+              label: "annotations" as const,
               hint: t("wizard.annotationsHint"),
+            },
+            {
+              field: "equivalencesRel" as const,
+              label: "equivalences" as const,
+              hint:
+                synonymRuleCount > 0
+                  ? t("wizard.equivalencesHintConfigured", {
+                      count: synonymRuleCount,
+                    })
+                  : t("wizard.equivalencesHint"),
             },
           ] as const
         ).map((row) => (
@@ -87,31 +93,23 @@ export function TrainWizardDataStep({
             <div className="tw-path-controls">
               <input
                 className="tw-input tw-path-input"
-                value={wizardPathAbsolute(projectDir, draft[row.field])}
-                spellCheck={false}
-                onChange={(e) =>
-                  setDraft((d) => ({
-                    ...d,
-                    ...sanitizeWizardDataPaths(
-                      {
-                        recordingTableRel:
-                          row.field === "recordingTableRel"
-                            ? e.target.value
-                            : d.recordingTableRel,
-                        annotationsRel:
-                          row.field === "annotationsRel"
-                            ? e.target.value
-                            : d.annotationsRel,
-                        equivalencesRel: d.equivalencesRel,
-                      },
-                      projectDir,
-                    ),
-                  }))
+                value={
+                  row.field === "equivalencesRel" && !equivalencesFileExists
+                    ? ""
+                    : wizardPathAbsolute(projectDir, draft[row.field])
                 }
+                spellCheck={false}
+                readOnly
               />
               <button
                 type="button"
                 className="settings-path-btn"
+                disabled={row.field === "equivalencesRel" && !equivalencesFileExists}
+                title={
+                  row.field === "equivalencesRel" && !equivalencesFileExists
+                    ? t("wizard.equivalencesBrowseDisabled")
+                    : undefined
+                }
                 onClick={() => void browsePath(row.field)}
               >
                 {t("settings.pathBrowse")}
@@ -120,50 +118,6 @@ export function TrainWizardDataStep({
             <span className="tw-path-hint">{row.hint}</span>
           </div>
         ))}
-        <div className="tw-path-row">
-          <span className="tw-path-label">{t("wizard.equivalences")}</span>
-          <div className="tw-path-controls">
-            <input
-              className="tw-input tw-path-input"
-              value={wizardPathAbsolute(projectDir, draft.equivalencesRel)}
-              spellCheck={false}
-              onChange={(e) =>
-                setDraft((d) => ({
-                  ...d,
-                  ...sanitizeWizardDataPaths(
-                    {
-                      recordingTableRel: d.recordingTableRel,
-                      annotationsRel: d.annotationsRel,
-                      equivalencesRel: e.target.value,
-                    },
-                    projectDir,
-                  ),
-                }))
-              }
-            />
-            <button
-              type="button"
-              className="settings-path-btn"
-              onClick={() => void browsePath("equivalencesRel")}
-            >
-              {t("settings.pathBrowse")}
-            </button>
-            <button
-              type="button"
-              className="settings-path-btn"
-              onClick={() => onOpenSynonyms()}
-            >
-              {t("wizard.synonymsConfigure")}
-            </button>
-          </div>
-          <span className="tw-path-hint">
-            {synonymRuleCount > 0
-              ? t("wizard.equivalencesHintConfigured", {
-                  count: synonymRuleCount,
-                })
-              : t("wizard.equivalencesHint")}
-          </span>
-        </div>
       </div>
 
       <div className="tw-classes-section">

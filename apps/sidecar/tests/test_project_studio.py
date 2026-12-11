@@ -546,6 +546,59 @@ class ProjectStudioTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["calls"], ["KAV", "MEX"])
         self.assertEqual(annotations_matrix(project["id"])["unlisted_labels"], [])
 
+    def test_import_annotations_keeps_reordered_starter_calls(self) -> None:
+        project = self._project()
+        doc = json.loads(json.dumps(PARAMETER_DOC))
+        starter = list(orcai_parameter_defaults()["calls"])
+        doc["calls"] = list(reversed(starter))
+        path = self._init_parameters(project, doc)
+        project_dir = Path(project["path"])
+        rec = project_dir / "recordings"
+        rec.mkdir(exist_ok=True)
+        _write_pcm16_wav(rec / "a.wav")
+        src = self._home / "a.txt"
+        src.write_text("0.0\t1.0\tKAV\n", encoding="utf-8")
+
+        result = import_annotations(project["id"], [str(src)])
+        self.assertEqual(result["added_calls"], ["KAV"])
+        self.assertEqual(
+            json.loads(path.read_text(encoding="utf-8"))["calls"],
+            [*reversed(starter), "KAV"],
+        )
+
+    def test_import_annotations_failed_copy_leaves_no_file(self) -> None:
+        project = self._project()
+        project_dir = Path(project["path"])
+        ann = project_dir / "annotations"
+        ann.mkdir(exist_ok=True)
+        src = self._home / "a.txt"
+        src.write_text("0.0\t1.0\tBR\n", encoding="utf-8")
+
+        with patch(
+            "orcai_desktop_sidecar.project_studio_annotations.shutil.copy",
+            side_effect=OSError("disk"),
+        ):
+            result = import_annotations(project["id"], [str(src)])
+        self.assertEqual(result["imported_count"], 0)
+        self.assertEqual(result["failed"][0]["error"], "disk")
+        self.assertEqual(list(ann.iterdir()), [])
+
+    def test_set_focus_drops_stale_file_when_copy_fails(self) -> None:
+        project = self._project()
+        focus_file = Path(project["path"]) / ".orcai-desktop" / "desktop_focus.json"
+        set_project_focus(project["id"], "recognition")
+        self.assertTrue(focus_file.is_file())
+        with patch(
+            "orcai_desktop_sidecar.project_focus_settings._write_desktop_focus_file",
+            side_effect=OSError("disk"),
+        ):
+            with self.assertRaises(OSError):
+                set_project_focus(project["id"], "training")
+        self.assertFalse(focus_file.exists())
+        refreshed = get_project(project["id"])
+        assert refreshed is not None
+        self.assertEqual(refreshed["focus"], "training")
+
     def test_import_annotations_keeps_starter_calls_used_in_files(self) -> None:
         project = self._project()
         doc = json.loads(json.dumps(PARAMETER_DOC))
@@ -723,6 +776,26 @@ class ProjectStudioTests(unittest.TestCase):
         self.assertTrue(any("n_overlap" in err for err in zero["errors"]))
         with self.assertRaises(ValueError):
             write_parameters(project["id"], json.dumps(doc))
+
+    def test_blank_parameter_file_is_restored_on_read(self) -> None:
+        project = self._project()
+        path = self._init_parameters(project)
+        path.write_text("\n\n", encoding="utf-8")
+        data = read_parameters(project["id"])
+        self.assertTrue(data["validation"]["valid"], data["validation"])
+        written = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(written["name"], project["orcai_name"])
+        self.assertIn("calls", written)
+        self.assertIn("spectrogram", written)
+
+    def test_nonempty_invalid_parameter_file_stays_for_the_editor(self) -> None:
+        project = self._project()
+        path = self._init_parameters(project)
+        path.write_text("{ not json", encoding="utf-8")
+        data = read_parameters(project["id"])
+        self.assertFalse(data["validation"]["valid"])
+        self.assertTrue(data["validation"]["errors"][0].startswith("JSON:"))
+        self.assertEqual(path.read_text(encoding="utf-8"), "{ not json")
 
     # ------------------------------------------------------------------ data_health (shell banner)
 

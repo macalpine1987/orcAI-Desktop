@@ -26,8 +26,11 @@ type Props = {
   focus: ProjectFocus;
   loading: boolean;
   online: boolean;
-  showNextSteps: boolean;
-  onToggleNextSteps: () => void;
+};
+
+type StepsProps = {
+  summary: ProjectSummary | null;
+  focus: ProjectFocus;
   onNextStep: (step: NextStep) => void;
 };
 
@@ -44,37 +47,20 @@ function stepIcon(action: NextStep["action"]) {
   }
 }
 
-/** m36 «Готовность данных»: five lamp cards + «Следующие шаги» + full-cycle line. */
+/** m36 «Готовность данных»: five lamp cards. Steps open from the section capsule. */
 export function ProjectReadinessPanel({
   summary,
   focus,
   loading,
   online,
-  showNextSteps,
-  onToggleNextSteps,
-  onNextStep,
 }: Props) {
   const { t } = useTranslation();
   const attention = summary ? readinessAttentionKey(summary, focus) : null;
-  const steps = summary ? nextStepsFromSummary(summary, focus) : [];
-  const fullCycle = summary ? isFullCycleReady(summary) : false;
 
   return (
     <section aria-label={t("projects.studio.readiness.title")} className="ps-readiness">
       <div className="ps-readiness-head">
         <h2 className="ps-eyebrow">{t("projects.studio.readiness.title")}</h2>
-        {steps.length > 0 ? (
-          <button
-            type="button"
-            className="ml-auto text-[11px] text-foreground-muted underline-offset-2 hover:underline"
-            onClick={onToggleNextSteps}
-            aria-expanded={showNextSteps}
-          >
-            {showNextSteps
-              ? t("projects.studio.readiness.hideNext")
-              : t("projects.studio.readiness.showNext")}
-          </button>
-        ) : null}
       </div>
 
       {!online ? (
@@ -120,41 +106,49 @@ export function ProjectReadinessPanel({
           })}
         </ul>
       ) : null}
-
-      {summary && showNextSteps && steps.length > 0 ? (
-        <div className="space-y-2 pt-1">
-          <h3 className="text-xs font-medium text-foreground-muted">
-            {t("projects.studio.readiness.nextSteps")}
-          </h3>
-          <div className="ps-next-steps">
-            {steps.map((step, index) => (
-              <button
-                key={step.action}
-                type="button"
-                className={clsx("ps-next-step", index === 0 && "is-guided")}
-                onClick={() => onNextStep(step)}
-              >
-                <span className="ps-next-step-icon">{stepIcon(step.action)}</span>
-                <span className="min-w-0">
-                  <span className="ps-next-step-title">
-                    {t(`projects.studio.nextStep.${step.action}`, { count: step.count })}
-                  </span>
-                  <span className="ps-next-step-cmd">{step.command}</span>
-                </span>
-                <span className="ps-next-step-arrow">
-                  <IconArrowRight />
-                </span>
-              </button>
-            ))}
-          </div>
-          {fullCycle ? (
-            <p className="ps-full-cycle">
-              <IconCheck />
-              {t("projects.studio.readiness.fullCycleReady")}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
     </section>
+  );
+}
+
+/** «Следующие шаги», opened from the section capsule. */
+export function ProjectNextSteps({ summary, focus, onNextStep }: StepsProps) {
+  const { t } = useTranslation();
+  const steps = summary ? nextStepsFromSummary(summary, focus) : [];
+  const fullCycle = summary ? isFullCycleReady(summary) : false;
+  if (!summary || steps.length === 0) return null;
+
+  return (
+    <div id="projects-next-steps" className="ps-next-steps-dock space-y-2">
+      <h3 className="text-xs font-medium text-foreground-muted">
+        {t("projects.studio.readiness.nextSteps")}
+      </h3>
+      <div className="ps-next-steps">
+        {steps.map((step, index) => (
+          <button
+            key={step.action}
+            type="button"
+            className={clsx("ps-next-step", index === 0 && "is-guided")}
+            onClick={() => onNextStep(step)}
+          >
+            <span className="ps-next-step-icon">{stepIcon(step.action)}</span>
+            <span className="min-w-0">
+              <span className="ps-next-step-title">
+                {t(`projects.studio.nextStep.${step.action}`, { count: step.count })}
+              </span>
+              <span className="ps-next-step-cmd">{step.command}</span>
+            </span>
+            <span className="ps-next-step-arrow">
+              <IconArrowRight />
+            </span>
+          </button>
+        ))}
+      </div>
+      {fullCycle ? (
+        <p className="ps-full-cycle">
+          <IconCheck />
+          {t("projects.studio.readiness.fullCycleReady")}
+        </p>
+      ) : null}
+    </div>
   );
 }

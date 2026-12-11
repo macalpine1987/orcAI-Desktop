@@ -18,6 +18,7 @@ from orcai_desktop_sidecar.project_studio_helpers import (
     _is_hidden,
     _read_json_file,
     orcai_parameter_defaults,
+    restore_blank_parameter_file,
 )
 
 ARTIFACT_DIRS: tuple[str, ...] = (
@@ -158,6 +159,8 @@ def read_parameters(project_id: str) -> dict[str, Any]:
             },
         }
     text = path.read_text(encoding="utf-8")
+    if not text.strip() and restore_blank_parameter_file(path, str(project["orcai_name"])):
+        text = path.read_text(encoding="utf-8")
     return {
         "project_id": project_id,
         "path": str(path),

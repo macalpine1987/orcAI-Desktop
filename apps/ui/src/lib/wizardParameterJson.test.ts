@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   draftToParameterJson,
   emptyDraft,
+  mergeDraftParameterJson,
   FACTORY_MODEL,
+  formatDurationHm,
   parseParameterIntoDraft,
 } from "../trainWizard/defaults";
 
@@ -131,6 +133,20 @@ describe("wizard → orcai_parameter.json", () => {
     expect(model.learning_rate).toBeCloseTo(2.5e-4);
     expect(json.calls).toEqual(["SS"]);
 
+    const preserved = parseParameterIntoDraft(draft, {
+      calls: ["BR", "MODEL_ONLY", "SS"],
+    });
+    expect(preserved.classes.map((row) => [row.id, row.selected])).toEqual([
+      ["BR", true],
+      ["MODEL_ONLY", true],
+      ["SS", true],
+    ]);
+    expect(draftToParameterJson(preserved).calls).toEqual([
+      "BR",
+      "MODEL_ONLY",
+      "SS",
+    ]);
+
     const back = parseParameterIntoDraft(emptyDraft("Round"), json);
     expect(back.model.conv_initializer).toBe("glorot_normal");
     expect(back.model.lstm_initializer).toBe("orthogonal");
@@ -149,5 +165,50 @@ describe("wizard → orcai_parameter.json", () => {
     expect(json.model.call_weights).toBeNull();
     const back = parseParameterIntoDraft(emptyDraft("W"), json as never);
     expect(back.model.call_weights).toBe("none");
+  });
+
+  it("merges wizard fields into the project file and keeps keys the form does not edit", () => {
+    const draft = emptyDraft("Demo");
+    draft.model.name = "orcai-demo";
+    draft.model.epochs = 12;
+    draft.classes = [
+      {
+        id: "SS",
+        count: 1,
+        recordings: 1,
+        duration_sec: 1,
+        coverage: 1,
+        selected: true,
+      },
+    ];
+    const existing = {
+      name: "old",
+      note: "keep-me",
+      calls: ["WH"],
+      model: { epochs: 3, custom_flag: true },
+      spectrogram: { nfft: 512, extra: "stay" },
+    };
+    const merged = mergeDraftParameterJson(existing, draft);
+    expect(merged.note).toBe("keep-me");
+    expect(merged.name).toBe("orcai-demo");
+    expect(merged.calls).toEqual(["SS"]);
+    const model = merged.model as Record<string, unknown>;
+    expect(model.epochs).toBe(12);
+    expect(model.custom_flag).toBe(true);
+    const spectro = merged.spectrogram as Record<string, unknown>;
+    expect(spectro.extra).toBe("stay");
+    expect(spectro.nfft).toBe(draft.spectro.nfft);
+  });
+});
+
+describe("formatDurationHm", () => {
+  it("carries a rounded 60 minutes into the next hour", () => {
+    expect(formatDurationHm(3590)).toEqual({ h: 1, m: 0 });
+    expect(formatDurationHm(7190)).toEqual({ h: 2, m: 0 });
+  });
+
+  it("keeps a partial hour and drops non-positive values", () => {
+    expect(formatDurationHm(90)).toEqual({ h: 0, m: 2 });
+    expect(formatDurationHm(0)).toBeNull();
   });
 });

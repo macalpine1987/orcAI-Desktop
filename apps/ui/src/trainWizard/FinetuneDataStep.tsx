@@ -33,7 +33,6 @@ type Props = {
   applyStatus?: "idle" | "loading" | "ready" | "error";
   onBaseChange: (value: string | null) => void;
   onBrowseTable: () => void;
-  onTableChange: (value: string) => void;
 };
 
 function LockGlyph() {
@@ -68,7 +67,6 @@ export function FinetuneDataStep({
   applyStatus = "idle",
   onBaseChange,
   onBrowseTable,
-  onTableChange,
 }: Props) {
   const { t } = useTranslation();
   const builtins = useMemo(
@@ -204,8 +202,8 @@ export function FinetuneDataStep({
               className="tw-input tw-path-input"
               value={recordingTableAbs || recordingTableRel}
               spellCheck={false}
+              readOnly
               aria-label={t("wizard.recordingTable")}
-              onChange={(e) => onTableChange(e.target.value)}
             />
             <button type="button" className="settings-path-btn" onClick={onBrowseTable}>
               {t("settings.pathBrowse")}

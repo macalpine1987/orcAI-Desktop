@@ -43,10 +43,19 @@ def run_init_project(job_id: str, params: dict[str, Any]) -> dict[str, Any]:
         inject={"msgr": msgr},
     )
     project_path = Path(str(kwargs["project_dir"])).resolve()
-    before = snapshot_files(project_path if project_path.exists() else None)
-    init_project(**kwargs)
-
     project_name = str(kwargs["project_name"])
+    before = snapshot_files(project_path if project_path.exists() else None)
+    try:
+        init_project(**kwargs)
+    finally:
+        # A killed write_json leaves the copied parameter file empty.
+        from orcai_desktop_sidecar.project_studio_helpers import restore_blank_parameter_file
+
+        restore_blank_parameter_file(
+            project_path / f"{project_name}_orcai_parameter.json",
+            project_name,
+        )
+
     _normalize_parameter_seed(project_path, project_name)
     param_file = project_path / f"{project_name}_orcai_parameter.json"
     created = collect_created(
@@ -303,6 +312,26 @@ def run_create_recording_table(job_id: str, params: dict[str, Any]) -> dict[str,
                 project_guess / "recordings"
             ).is_dir():
                 rewrite_table_base_dirs(project_guess)
+
+        from orcai_desktop_sidecar.jobs import append_log, set_progress
+        from orcai_desktop_sidecar.recording_table_log import (
+            recording_table_change_lines,
+            rows_from_csv,
+            rows_from_frame,
+        )
+
+        previous_rows = (
+            rows_from_csv(update_src_tmp)
+            if update_src_tmp is not None and update_src_tmp.is_file()
+            else None
+        )
+        change_lines = recording_table_change_lines(
+            previous_rows, rows_from_frame(table)
+        )
+        line_total = max(len(change_lines), 1)
+        for index, line in enumerate(change_lines, start=1):
+            append_log(job_id, line)
+            set_progress(job_id, index / line_total)
 
         annotated = (
             int(table["rel_annotation_path"].count())

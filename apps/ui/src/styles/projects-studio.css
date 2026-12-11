@@ -16,6 +16,10 @@
   --ps-run: #65aaf0;
   --ps-run-soft: rgb(101 170 240 / 0.16);
   --ps-idle: #6e7074;
+  --m16-table-well: #131415;
+  --m16-table-row-a: #101112;
+  --m16-table-row-b: #0f1011;
+  --m16-table-row-hover: #141516;
   min-width: 0;
 }
 
@@ -80,7 +84,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1.25rem 1.25rem 0;
+  padding: var(--m16-pad-main, 10px) var(--m16-pad-main, 10px) 0;
 }
 
 /* Keep title + short subtitle; leave vertical room for the m32 stage card. */
@@ -99,7 +103,7 @@
   flex-direction: column;
   gap: 1rem;
   overflow: auto;
-  padding: 1.25rem;
+  padding: 1.25rem var(--m16-pad-main, 10px);
   width: 100%;
 }
 
@@ -162,10 +166,15 @@
   width: 100%;
 }
 
+.ps-project-workspace > .ps-actions,
+.ps-project-workspace > .ps-hint-bar {
+  flex: 0 0 auto;
+}
+
 .ps-project-stage {
   display: flex;
-  /* Hug content when empty; shrink (and scroll inside) when content is taller than the viewport. */
-  flex: 0 1 auto;
+  /* Fill down to the console; shrink (and scroll inside) when content is taller. */
+  flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
   max-height: 100%;
@@ -182,18 +191,34 @@
 
 .ps-project-stage-body {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 1.25rem;
   min-height: 0;
   padding: 0.5rem 1rem 1.25rem;
-  overflow: auto;
+  overflow: hidden;
+}
+
+.ps-project-stage-body > .ps-readiness,
+.ps-project-stage-body > .ps-tabs-row,
+.ps-project-stage-body > .ps-next-steps-dock {
+  flex: 0 0 auto;
 }
 
 .ps-project-tabpanel {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Empty WAV / annotation drop fills the stage down to the console. */
+.ps-drop-fill {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
   min-height: 0;
 }
 
@@ -212,6 +237,36 @@
   letter-spacing: 0.04em;
   color: var(--text-faint);
   white-space: nowrap;
+}
+
+/* Create / Open folder / Project list — same capsules as Predict «Экспорт» / «Результаты». */
+.ps-actions .ps-btn {
+  border-radius: 999px;
+  border-color: #3a3c40;
+  background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+  color: #a8a9ab;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.ps-actions .ps-btn:hover:not(:disabled):not(.ps-btn-primary) {
+  border-color: #4a4b4e;
+  background: linear-gradient(180deg, #2a2b2d 0%, #1e1f20 100%);
+  color: #d8d9db;
+}
+
+.ps-actions .ps-btn-primary {
+  border-color: #f2f2f3;
+  background: linear-gradient(180deg, #ffffff 0%, #e8e8ea 100%);
+  color: #0c0d0e;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
+}
+
+.ps-actions .ps-btn-primary:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: linear-gradient(180deg, #ffffff 0%, #f2f2f3 100%);
+  color: #0c0d0e;
 }
 
 /* m02/m32/m33 button language: light metallic primary · dark secondary. */
@@ -321,6 +376,43 @@
   border-radius: var(--ctrl-radius, 8px);
 }
 
+.ps-refresh-more {
+  display: inline-flex;
+  align-self: flex-start;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #8a8b8e);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.ps-refresh-more:hover:not(:disabled) {
+  color: var(--text, #d6d6d8);
+}
+
+.ps-refresh-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #2a2c2f;
+  border-radius: 8px;
+  background: #141516;
+}
+
+.ps-refresh-advanced .ps-refresh-more {
+  margin: 0;
+}
+
+.ps-refresh-exclude {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 /* ---------------------------------------------------------------- header card (inside .ps-project-stage) */
 .ps-header-card {
   flex-shrink: 0;
@@ -385,6 +477,10 @@
   flex-shrink: 0;
 }
 
+.ps-header-tools .ps-btn-danger {
+  border-radius: 999px;
+}
+
 .ps-badge {
   display: inline-flex;
   align-items: center;
@@ -428,13 +524,6 @@
   align-items: center;
   gap: 0.2rem;
   justify-self: center;
-}
-
-.ps-header-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  padding: 0.55rem 1rem 1.15rem;
 }
 
 @media (max-width: 1100px) {
@@ -795,43 +884,267 @@
   color: var(--ps-ok);
 }
 
-/* ---------------------------------------------------------------- tabs (Jobs / Predict capsules: white active, dark idle) */
+/* Tabs at the start, the trailing action at the end, CSV centered in the gap. */
 .ps-tabs-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(max-content, 1fr) auto;
   align-items: center;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.ps-tabs-row > .ps-tabs {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+
+.ps-tabs-row > .ps-csv-toggles {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.ps-tabs-row > .ps-csv-toggles.is-end {
+  justify-self: end;
 }
 
 .ps-tabs-trailing {
-  margin-left: auto;
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  gap: 0.5rem;
 }
 
-.ps-tabs {
+/*
+ * On Annotations the facts capsule makes the tab row 0.14rem taller than the
+ * section-tab capsule on Recordings. Pull the panel up so the action capsule
+ * sits on the same line as «Добавить WAV».
+ */
+.ps-project-tabpanel.is-annotations {
+  margin-top: -0.14rem;
+}
+
+.ps-annotations-actions-side {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.ps-annotations-actions-side .ps-btn {
+  border-radius: 999px;
+}
+
+.ps-tabs-under {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
   min-width: 0;
 }
 
-.ps-tabs .predict-tab.is-guided:not([aria-selected="true"]) {
-  color: #f0c9a0;
-  border-color: rgb(232 149 72 / 0.55);
-  background: linear-gradient(180deg, rgb(90 58 32 / 0.4) 0%, rgb(58 38 22 / 0.55) 100%);
-  box-shadow: 0 0 0 1px rgb(232 149 72 / 0.15);
+.ps-tabs-row:has(> .ps-tabs-under) {
+  row-gap: 0.5rem;
 }
 
-.ps-tabs .predict-tab.is-guided:not([aria-selected="true"]):hover {
+.ps-tabs-under .ps-btn {
+  border-radius: 999px;
+}
+
+/* Artifacts and Parameters: facts share the tab row and fill the space to its end. */
+.ps-tabs-trailing:has(> .ps-keybar-metrics) {
+  grid-column: 2 / -1;
+  justify-self: stretch;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ps-tabs-trailing > .ps-keybar-metrics {
+  width: 100%;
+}
+
+.ps-tabs-trailing .ps-btn {
+  border-radius: 999px;
+}
+
+.ps-tabs.predict-tabs-m03 {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.15rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.18rem;
+  border-radius: 999px;
+  background: #0c0d0e;
+  border: 1px solid #25272a;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+.ps-tabs-list {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0.15rem;
+}
+
+.ps-tabs.predict-tabs-m03 .ps-tabs-steps {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #ffe566;
+  box-shadow: none;
+  filter: drop-shadow(0 0 3px rgb(230 180 34 / 0.9));
+}
+
+.ps-tabs.predict-tabs-m03 .ps-tabs-steps:hover {
+  color: #fff1a8;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ps-tabs.predict-tabs-m03 .ps-tabs-steps.is-on,
+.ps-tabs.predict-tabs-m03 .ps-tabs-steps.is-on:hover {
+  background: transparent;
+  color: #7dffa3;
+  box-shadow: none;
+  filter: none;
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab {
+  min-width: auto;
+  height: var(--ctrl-h, 2rem);
+  min-height: var(--ctrl-h, 2rem);
+  padding: 0 1rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #8a8b8e;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  box-shadow: none;
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab:hover:not(:disabled):not([aria-selected="true"]) {
+  color: #d6d6d8;
+  border-color: transparent;
+  background: transparent;
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab[aria-selected="true"] {
+  background: #2a2c2f;
+  border-color: transparent;
+  color: #f0f0f2;
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px #3e4044,
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab[aria-selected="true"]:hover:not(:disabled) {
+  background: #2e3033;
+  color: #f0f0f2;
+}
+
+/* CSV toggles share the section capsule. On is the raised segment in LCD green. */
+.ps-csv-toggles.predict-tabs-m03 {
+  flex-wrap: nowrap;
+}
+
+.ps-csv-toggles.predict-tabs-m03 .predict-tab {
+  white-space: nowrap;
+}
+
+.ps-csv-toggles.predict-tabs-m03 .predict-tab.is-on,
+.ps-csv-toggles.predict-tabs-m03 .predict-tab.is-on:hover:not(:disabled) {
+  background: #2a2c2f;
+  color: #7dffa3;
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px #3e4044,
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+.ps-csv-toggles.predict-tabs-m03 .predict-tab.is-on:hover:not(:disabled) {
+  background: #2e3033;
+}
+
+.ps-csv-toggles.predict-tabs-m03 .predict-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab:focus-visible {
+  outline: 1px solid #7dffa3;
+  outline-offset: 2px;
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab-badge {
+  border-color: #3a3c40;
+  background: transparent;
+  color: #8a8b8e;
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab[aria-selected="true"] .predict-tab-badge {
+  border-color: #3e4044;
+  background: #1a1b1c;
+  color: #f0f0f2;
+}
+
+/* Next-step hint: warm label only, so it does not read as a second selected segment. */
+.ps-tabs.predict-tabs-m03 .predict-tab.is-guided:not([aria-selected="true"]) {
+  color: #f0c9a0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab.is-guided:not([aria-selected="true"]):hover {
   color: #ffd7b0;
-  border-color: rgb(240 170 96 / 0.7);
+  border-color: transparent;
+  background: transparent;
+}
+
+.ps-tabs.predict-tabs-m03 .predict-tab.is-guided:not([aria-selected="true"]) .predict-tab-badge {
+  color: #f0c9a0;
+  border-color: rgb(232 149 72 / 0.55);
+  background: transparent;
 }
 
 .ps-recordings-drop {
   position: relative;
   border-radius: var(--ctrl-radius, 8px);
   min-height: 0;
+}
+
+/* Recordings and annotations fill the stage, including a fullscreen window. */
+.ps-project-tabpanel > .ps-recordings-drop {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The table grows. Capsules and hints keep their own height. */
+.ps-project-tabpanel > .ps-recordings-drop > :not(.ps-table-wrap) {
+  flex: 0 0 auto;
 }
 
 /* Import queue · per-file LEDs + batch bar (WAV job logs / sequential TXT) */
@@ -1008,12 +1321,194 @@
   color: var(--text-muted);
 }
 
+.ps-toolbar > span {
+  white-space: nowrap;
+}
+
 .ps-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
+}
+
+/* Recordings command keys: pill track, same rounding as the CSV capsule. */
+.ps-keybar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: calc(var(--ctrl-h, 2rem) + 0.5rem + 2px);
+  min-height: calc(var(--ctrl-h, 2rem) + 0.5rem + 2px);
+  padding: 0.25rem;
+  background: #0a0b0c;
+  border: 1px solid #1a1b1c;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.03);
+}
+
+.ps-keybar .ps-btn {
+  flex-shrink: 0;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Locked «Обновить таблицу» is dim, never the amber call-to-action. */
+.ps-keybar .ps-keybar-refresh:disabled {
+  color: #8a8b8e;
+  border-color: #3a3c40;
+  background: linear-gradient(180deg, #1e1f20 0%, #141516 100%);
+  box-shadow: none;
+  opacity: 0.45;
+  filter: none;
+}
+
+.ps-icon-cross {
+  flex: 0 0 auto;
+  stroke: #e23b3b;
+}
+
+.ps-keybar-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: var(--ctrl-h, 2rem);
+  margin: 0;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  background: #070808;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.55);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.ps-keybar-count-n,
+.ps-keybar-count-of {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.ps-keybar-count-n {
+  color: #7dffa3;
+}
+
+.ps-keybar-count-of {
+  color: #6e7074;
+}
+
+.ps-keybar-row {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Other sections reserve the recordings keybar so the facts capsule stays the same size. */
+.ps-keybar-slot {
+  display: grid;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.ps-keybar-slot > .ps-keybar-match,
+.ps-keybar-slot > .ps-keybar-slot-face {
+  grid-area: 1 / 1;
+}
+
+.ps-keybar-match {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ps-keybar-match .ps-keybar {
+  max-width: none;
+}
+
+.ps-keybar-slot-face {
+  justify-self: start;
+  align-self: center;
+}
+
+.ps-keybar-metrics {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  height: calc(var(--ctrl-h, 2rem) + 0.5rem + 2px);
+  min-height: calc(var(--ctrl-h, 2rem) + 0.5rem + 2px);
+  padding: 0.2rem 0.35rem;
+  background: #0a0b0c;
+  border: 1px solid #1a1b1c;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.03);
+}
+
+.ps-keybar-metric {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  min-width: 0;
+  padding: 0 0.4rem;
+  white-space: nowrap;
+}
+
+.ps-keybar-metric:first-child {
+  flex-grow: 1.45;
+}
+
+.ps-keybar-metric + .ps-keybar-metric {
+  border-left: 1px solid #2a2c2f;
+}
+
+.ps-keybar-metrics .ps-metric-label,
+.ps-keybar-metrics .ps-metric-value {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ps-keybar .ps-keybar-aside {
+  margin-left: auto;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Variant F · DAW latch toggles (full labels, pressed + LCD when on). */
@@ -1082,7 +1577,12 @@
   overflow: auto;
   border: 1px solid var(--ps-rim);
   border-radius: 8px;
-  background: var(--m16-table-row-a, var(--ps-panel));
+  background: var(--m16-table-well, #131415);
+}
+
+.ps-table-wrap.is-fill {
+  flex: 1 1 auto;
+  min-height: 8rem;
 }
 
 .ps-table {
@@ -1090,6 +1590,68 @@
   border-collapse: collapse;
   font-size: 11px;
   color: var(--text);
+}
+
+.ps-table th.ps-col-select,
+.ps-table td.ps-col-select {
+  width: 2rem;
+  padding-left: 0.65rem;
+  padding-right: 0.35rem;
+  text-align: center;
+  box-shadow: inset -1px 0 0 var(--m16-table-rim-outer, #2a2c2f);
+}
+
+/* Annotation class columns scroll sideways; the checkbox and file name stay put.
+   The recordings table scrolls as one piece. */
+.ps-table-annotations th.ps-col-select,
+.ps-table-annotations td.ps-col-select,
+.ps-table-annotations th:nth-child(2),
+.ps-table-annotations td:nth-child(2) {
+  position: sticky;
+  z-index: 2;
+}
+
+.ps-table-annotations th.ps-col-select,
+.ps-table-annotations td.ps-col-select {
+  left: 0;
+}
+
+.ps-table-annotations th:nth-child(2),
+.ps-table-annotations td:nth-child(2) {
+  position: sticky;
+  left: 2rem;
+  box-shadow: 1px 0 0 var(--m16-table-rim-outer, #2a2c2f);
+}
+
+.ps-table-annotations thead th.ps-col-select,
+.ps-table-annotations thead th:nth-child(2) {
+  z-index: 4;
+  background: var(--m16-table-head, #212224);
+}
+
+.ps-table-annotations tbody td.ps-col-select,
+.ps-table-annotations tbody td:nth-child(2) {
+  background: var(--m16-table-row-a, #101112);
+}
+
+.ps-table-annotations tbody tr:nth-child(even) td.ps-col-select,
+.ps-table-annotations tbody tr:nth-child(even) td:nth-child(2) {
+  background: var(--m16-table-row-b, #0f1011);
+}
+
+.ps-table-annotations tbody tr:hover td.ps-col-select,
+.ps-table-annotations tbody tr:hover td:nth-child(2) {
+  background: var(--m16-table-row-hover, #141516);
+}
+
+.ps-table-annotations tbody tr.is-selected td.ps-col-select,
+.ps-table-annotations tbody tr.is-selected td:nth-child(2) {
+  background: #1e2024;
+}
+
+.ps-table thead,
+.ps-table thead tr {
+  background: var(--m16-table-head, #212224);
 }
 
 .ps-table th {
@@ -1104,8 +1666,18 @@
   text-transform: uppercase;
   color: var(--m16-thead-text, #757578);
   background: var(--m16-table-head, #212224);
-  box-shadow: 0 1px 0 var(--m16-table-rim, var(--ps-rim));
+  border: 0;
+  /* Cover the dark seam WebKit leaves between sticky header cells. */
+  box-shadow: 1px 0 0 var(--m16-table-head, #212224);
   white-space: nowrap;
+}
+
+.ps-table th:last-child {
+  box-shadow: none;
+}
+
+.ps-table th.ps-col-select {
+  box-shadow: inset -1px 0 0 var(--m16-table-rim-outer, #2a2c2f);
 }
 
 .ps-table th.is-right,
@@ -1119,11 +1691,15 @@
 }
 
 .ps-table tbody tr + tr {
-  border-top: 1px solid var(--m16-table-rim, var(--ps-rim));
+  border-top: 1px solid var(--m16-table-rim-outer, #2a2c2f);
+}
+
+.ps-table tbody tr {
+  background: var(--m16-table-row-a, #101112);
 }
 
 .ps-table tbody tr:nth-child(even) {
-  background: var(--m16-table-row-b, transparent);
+  background: var(--m16-table-row-b, #0f1011);
 }
 
 .ps-table tbody tr:hover {
@@ -1331,6 +1907,10 @@
   color: var(--text-faint);
 }
 
+.ps-footer-stat {
+  color: var(--lcd-accent, #7dffa3);
+}
+
 .ps-footer-file {
   font-family: var(--font-mono);
   color: var(--text-muted);
@@ -1373,6 +1953,7 @@
 
 /* Empty state (m33) — standalone card when used as page placeholder */
 .ps-empty {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: flex-start;
@@ -1390,6 +1971,8 @@
 
 /* Inside the project stage — inset drop panel for «добавьте записи». */
 .ps-project-stage .ps-empty {
+  flex: 1 1 auto;
+  min-height: 9rem;
   border: 1px solid #2e3033;
   border-radius: var(--ctrl-radius, 8px);
   background: color-mix(in srgb, var(--mat-recess, #141516) 88%, #000);
@@ -1456,11 +2039,35 @@
   background: color-mix(in srgb, #d4b04a 8%, var(--mat-raised, #141516));
 }
 
+.ps-empty > .min-w-0 {
+  max-width: calc(100% - 11.5rem);
+}
+
+.ps-empty-drop-mark {
+  position: absolute;
+  right: 1.15rem;
+  bottom: 1rem;
+  width: 10.5rem;
+  height: 10.5rem;
+  background: #d4b04a;
+  pointer-events: none;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
 .ps-empty-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.9rem;
+}
+
+.ps-empty-actions .ps-btn {
+  border-radius: 999px;
 }
 
 /* No-project landing — mockup m-projects-no-selection-welcome.png */
@@ -1806,6 +2413,31 @@
   margin-left: auto;
 }
 
+.ps-params-actions .ps-btn {
+  border-radius: 999px;
+}
+
+/* The file body fills the stage under the filename row. Issues stay their own height. */
+.ps-project-tabpanel > .ps-params {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.ps-project-tabpanel > .ps-params > .ps-params-head,
+.ps-project-tabpanel > .ps-params > .ps-params-issues {
+  flex: 0 0 auto;
+}
+
+.ps-project-tabpanel > .ps-params > .ps-params-editor {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 16rem;
+  resize: none;
+}
+
 .ps-params-editor {
   width: 100%;
   min-height: 16rem;
@@ -1896,6 +2528,7 @@
 }
 
 .ps-focus-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -1977,9 +2610,14 @@
 .ps-focus-card-hint {
   flex: 1;
   margin: 0;
+  max-width: 72%;
   font-size: 0.7rem;
   line-height: 1.45;
   color: var(--text-muted);
+}
+
+.ps-focus-card.is-full .ps-focus-card-hint {
+  max-width: 46%;
 }
 
 .ps-focus-card-cmd {
@@ -1991,9 +2629,52 @@
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--lcd-accent);
+  margin-right: 4.6rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.ps-focus-card.is-full .ps-focus-card-cmd {
+  margin-right: 10.5rem;
+}
+
+.ps-focus-glyph {
+  position: absolute;
+  right: 0.85rem;
+  bottom: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+
+.ps-focus-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.7rem;
+  height: 3.7rem;
+  border-radius: 1.05rem;
+}
+
+.ps-focus-tile svg {
+  width: 2.55rem;
+  height: 2.55rem;
+}
+
+.ps-focus-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: #4a1d44;
+  color: #ff7eb6;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .ps-wizard-fields {
@@ -2066,6 +2747,10 @@
   margin-top: auto;
   padding-top: 1.75rem;
   flex-shrink: 0;
+}
+
+.ps-wizard .ps-btn {
+  border-radius: 999px;
 }
 
 .ps-wizard .ps-btn:not(.ps-btn-primary) {

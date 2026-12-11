@@ -89,6 +89,7 @@ export function useProjectParametersActions({
       });
     } catch (err) {
       setError(formatProjectError(err, t));
+      throw err;
     } finally {
       endBusy();
     }

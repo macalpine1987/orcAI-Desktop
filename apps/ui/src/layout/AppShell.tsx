@@ -31,18 +31,37 @@ import {
   shellMetaFramesVisible,
   shellMetaModelVisible,
 } from "../lib/shellMetaFrames";
+import { useProjectSummary } from "../hooks/useProjectSummary";
 import { useWorkspace } from "../hooks/useWorkspace";
+import {
+  readResultsSourceFlags,
+  resultsSectionInactive,
+} from "../lib/resultsSourcePresence";
 import { usePreferences } from "../preferences/PreferencesContext";
 import { NavIcon } from "../components/NavIcon";
 import {
   pipelineNavInactiveForWorkspace,
-  predictNavInactiveForWorkspace,
+  predictNavInactive,
+  predictNavNeedsInit,
+  navNeedsRecordingRow,
+  resolveShellFocus,
   projectRequiredNavInactive,
   visibleNav,
   type NavItem,
 } from "./navigation";
 import { loadPredictSettings } from "../workspace/predictSettings";
+import { useHeaderNoticeCenter } from "../lib/headerNoticeCenter";
 import { HeaderNoticeSlot, useHeaderError } from "../ui/saveNotice";
+
+function HeaderNoticeLane() {
+  const laneRef = useRef<HTMLDivElement>(null);
+  useHeaderNoticeCenter(laneRef);
+  return (
+    <div ref={laneRef} className="mat-shell-header-notice-lane">
+      <HeaderNoticeSlot />
+    </div>
+  );
+}
 
 function Header() {
   const location = useLocation();
@@ -94,9 +113,14 @@ function Header() {
         alignMetaToStudio && "mat-shell-header--meta-studio",
       )}
     >
-      <HeaderNoticeSlot />
-      <div className="flex min-h-14 items-center justify-between gap-4 py-2">
+      <div
+        className={clsx(
+          "mat-shell-header-row",
+          showMeta && "has-meta",
+        )}
+      >
         <AppBrand studio={false} />
+        <HeaderNoticeLane />
         {showMeta ? (
           <ShellMetaFrames
             projectName={projectName}
@@ -245,6 +269,10 @@ function SidebarCollapseGrip({
 function Sidebar() {
   const { t } = useTranslation();
   const workspace = useWorkspace();
+  const { summary } = useProjectSummary(workspace.activeProjectId);
+  const resultsBlocked = resultsSectionInactive(
+    readResultsSourceFlags(summary?.results_sources),
+  );
   const items = visibleNav();
   const sectionsAccessible = useSectionsAccessible();
   const [collapsed, setCollapsed] = useState(loadSidebarCollapsed);
@@ -273,10 +301,23 @@ function Sidebar() {
           const trainingBlocked =
             item.id === "pipeline" &&
             pipelineNavInactiveForWorkspace(workspace);
-          const recognitionBlocked =
+          const trainingEmptyBlocked =
+            item.id === "pipeline" &&
+            navNeedsRecordingRow(
+              summary?.readiness_lines.recordings.table_rows,
+            );
+          const recognitionFocusBlocked =
             item.id === "predict" &&
-            predictNavInactiveForWorkspace(workspace);
+            predictNavInactive(resolveShellFocus(workspace));
+          const recognitionInitBlocked =
+            item.id === "predict" && predictNavNeedsInit(workspace);
+          const recognitionEmptyBlocked =
+            item.id === "predict" &&
+            navNeedsRecordingRow(
+              summary?.readiness_lines.recordings.table_rows,
+            );
           const projectBlocked = projectRequiredNavInactive(item.id, workspace);
+          const emptyResults = item.id === "results" && resultsBlocked;
           const runtimeBlocked =
             !sectionsAccessible && !isRuntimeFreeNavId(item.id);
           return (
@@ -288,7 +329,11 @@ function Sidebar() {
                 runtimeBlocked ||
                 projectBlocked ||
                 trainingBlocked ||
-                recognitionBlocked
+                trainingEmptyBlocked ||
+                recognitionFocusBlocked ||
+                recognitionInitBlocked ||
+                recognitionEmptyBlocked ||
+                emptyResults
               }
               restrictedTitle={
                 runtimeBlocked
@@ -297,9 +342,17 @@ function Sidebar() {
                     ? t("app.navRequiresProject")
                     : trainingBlocked
                       ? t("app.navRequiresTrainingFocus")
-                      : recognitionBlocked
+                      : trainingEmptyBlocked
+                        ? t("app.navRequiresRecordingRow")
+                        : recognitionFocusBlocked
                         ? t("app.navRequiresRecognitionFocus")
-                        : undefined
+                        : recognitionInitBlocked
+                          ? t("app.navRequiresProjectInit")
+                          : recognitionEmptyBlocked
+                            ? t("app.navRequiresRecordingRow")
+                            : emptyResults
+                            ? t("app.navRequiresResults")
+                            : undefined
               }
             />
           );

@@ -47,7 +47,7 @@ describe("T-1 home gate · A runtime (m01)", () => {
     expect(css).toMatch(
       /\.home-work-panel\.studio-panel[\s\S]*?background:\s*var\(--mat-face\)/,
     );
-    expect(css).toContain("--home-btn-radius");
+    expect(css).toMatch(/--home-btn-radius:\s*999px/);
     expect(css).toContain("--home-btn-border");
     expect(css).toContain("--home-card-radius");
     expect(css).toContain(".home-runtime-footer .mat-btn");
@@ -62,8 +62,8 @@ describe("T-1 home gate · A runtime (m01)", () => {
     expect(page).toContain("formatRuntimeAcceleratorLabel");
     const ru = homeLocale("ru");
     const en = homeLocale("en");
-    expect(ru.runtimeEngineBundled).toContain("bundled");
-    expect(en.runtimeEngineBundled).toContain("bundled");
+    expect(ru.runtimeEngineBundled).toContain("встроенный");
+    expect(en.runtimeEngineBundled).toContain("built-in");
     expect(ru.runtimeEngineBundled).toContain("{{version}}");
     expect(en.runtimeSidecarPort).toMatch(/\{\{\s*port\s*\}\}/);
   });
@@ -307,10 +307,10 @@ describe("T-1 home gate · locales + orcAI pin", () => {
     }
   });
 
-  it("sidecar pins orcAI v3.0.4 (engine version source of truth)", () => {
+  it("sidecar pins orcAI v3.0.5 (engine version source of truth)", () => {
     const pyproject = read(
       resolve(root, "../sidecar/pyproject.toml"),
     );
-    expect(pyproject).toContain("orcAI.git@v3.0.4");
+    expect(pyproject).toContain("orcAI.git@v3.0.5");
   });
 });

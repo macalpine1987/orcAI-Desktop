@@ -37,6 +37,8 @@ describe("TZ-layout-scale · container contract", () => {
     expect(css).not.toMatch(/@media \(min-width: 960px\)/);
     expect(css).toContain(".predict-presets-bar--toolbar {\n    grid-column: 2;");
     expect(css).toMatch(/\.predict-presets-bar--toolbar\s*\{[^}]*flex-wrap:\s*nowrap/s);
+    expect(css).toMatch(/\.predict-presets-bar--toolbar\s*\{[^}]*border-radius:\s*999px/s);
+    expect(css).toMatch(/\.predict-presets-bar--toolbar\s*\{[^}]*background:\s*#0c0d0e/s);
     expect(css).not.toMatch(/predict-presets-bar--toolbar[\s\S]*width:\s*calc\(/);
   });
 

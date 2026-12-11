@@ -251,19 +251,19 @@ export function TrainWizardSnippetCalcModal({
           <div className="tw-syn-modal-foot">
             <button
               type="button"
-              className="tw-reset-btn"
+              className="ps-btn"
               disabled={loading || !projectId}
               onClick={() => void run()}
             >
               {loading ? t("wizard.calcLoading") : t("wizard.calcRecalculate")}
             </button>
             <div className="tw-syn-modal-actions">
-              <button type="button" className="settings-path-btn" onClick={onClose}>
+              <button type="button" className="ps-btn" onClick={onClose}>
                 {t("common.cancel")}
               </button>
               <button
                 type="button"
-                className="pp-btn pp-btn-primary"
+                className="ps-btn ps-btn-primary"
                 disabled={!canApply}
                 onClick={() => {
                   if (!result) return;

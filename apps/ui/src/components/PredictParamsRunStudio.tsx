@@ -16,7 +16,6 @@ import {
   estimatePredictEtaSeconds,
   filterPredictQueueFiles,
   formatPredictEta,
-  formatPredictQueueHours,
   type PredictQueueViewFilter,
 } from "../lib/predictQueueStudio";
 import {
@@ -24,8 +23,12 @@ import {
   predictQueueAudioFiles,
   type PredictQueue,
 } from "../workspace/predictQueue";
-import type { PredictSettings } from "../workspace/predictSettings";
-import { projectCallDurationLimitsPath } from "../workspace/predictSettings";
+import { matchCatalogModel } from "../api/predictModel";
+import {
+  DEFAULT_PREDICT_SETTINGS,
+  projectCallDurationLimitsPath,
+  type PredictSettings,
+} from "../workspace/predictSettings";
 import { defaultRecordingsDir } from "../workspace/project";
 import {
   type PredictQueueUnavailableReason,
@@ -137,8 +140,20 @@ export function PredictParamsRunStudio({
     onSettingsChange({ ...settings, ...p });
   };
 
-  const selectedModel = models.find((m) => m.id === settings.model);
-  const isBuiltin = !selectedModel || selectedModel.kind !== "trained";
+  const resetLaunchDefaults = () => {
+    if (fieldsDisabled) return;
+    onSettingsChange({ ...DEFAULT_PREDICT_SETTINGS, modelDir: undefined });
+    setAdvancedOpen(false);
+  };
+
+  const selectedModel = matchCatalogModel(
+    settings.model,
+    models,
+    settings.modelDir,
+  );
+  const isBuiltin = selectedModel
+    ? selectedModel.kind !== "trained"
+    : !settings.modelDir?.trim();
   const modelCliKey = isBuiltin
     ? PREDICT_CLI_KEYS.model
     : PREDICT_CLI_KEYS.modelDir;
@@ -161,11 +176,6 @@ export function PredictParamsRunStudio({
   const channelMap = useMemo(
     () => channelMapFromRecordingTableRows(recordingTableRows),
     [recordingTableRows],
-  );
-  const hoursLabel = formatPredictQueueHours(
-    allAudio,
-    t("predict.run.unitHours"),
-    t("predict.run.unitMinutes"),
   );
   const cdlOn = settings.callDurationFilter === true;
   const projectDir = queue?.projectDir ?? settings.callDurationLimitsProjectDir;
@@ -260,6 +270,7 @@ export function PredictParamsRunStudio({
             classes={classes}
             selectedModel={selectedModel}
             cdlOn={cdlOn}
+            onResetDefaults={resetLaunchDefaults}
             projectDir={projectDir}
             patch={patch}
             setCdlEnabled={setCdlEnabled}
@@ -279,7 +290,6 @@ export function PredictParamsRunStudio({
             allAudio={allAudio}
             visible={visible}
             selectedCount={selectedCount}
-            hoursLabel={hoursLabel}
             etaLabel={etaLabel}
             channelMap={channelMap}
             settingsChannel={settings.channel}

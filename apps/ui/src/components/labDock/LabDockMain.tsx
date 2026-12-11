@@ -19,7 +19,6 @@ import {
   DockToggleChevron,
   DockResizeGripIcon,
   DockTabBar,
-  DockStatusDot,
   readInspectorWidth,
 } from "./LabDockChrome";
 import { LabDockProgressCluster } from "./LabDockProgressCluster";
@@ -62,6 +61,7 @@ export function LabDockMain({
 
   const showSplit = tab === "log";
   const tabSubtitle = dockTabSubtitle(tab, t, lab?.selectedJob ?? null);
+  const headerTask = Boolean(progress.showProgress || progress.ledStatus);
 
   const clampWidth = useCallback((next: number) => {
     return clampInspectorWidth(next, splitRef.current?.clientWidth ?? 0);
@@ -164,18 +164,21 @@ export function LabDockMain({
       className={clsx("studio-panel lab-dock-frame flex min-h-0 flex-col", LAB_DOCK_PANEL_HEIGHT_CLASS)}
     >
       <div className="lab-dock-header">
-        <DockTabBar
-          failedCount={failedJobs.length}
-          tabSubtitle={tabSubtitle}
-        />
-        {progress.showProgress || progress.ledStatus ? (
-          <div className="lab-dock-header-progress">
-            {progress.ledStatus ? (
-              <DockStatusDot status={progress.ledStatus} />
-            ) : null}
-            <LabDockProgressCluster model={progress} showStatusText />
-          </div>
-        ) : null}
+        <div className="lab-dock-header-lead">
+          <DockTabBar
+            failedCount={failedJobs.length}
+            tabSubtitle={headerTask ? null : tabSubtitle}
+          />
+          {headerTask ? (
+            <div className="lab-dock-header-progress">
+              <LabDockProgressCluster
+                model={progress}
+                showStatusText
+                showMetrics={false}
+              />
+            </div>
+          ) : null}
+        </div>
         <div className="lab-dock-toolbar-actions">
           <button
             type="button"

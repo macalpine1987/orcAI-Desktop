@@ -3,6 +3,7 @@ import type { ProjectRecord } from "../api/projects";
 import {
   applyActiveProject,
   clearActiveProjectIf,
+  rememberActiveProjectInitialized,
   defaultRecordingTablePath,
   defaultRecordingsDir,
   reconcileWorkspaceWithProjects,
@@ -44,6 +45,16 @@ describe("project workspace", () => {
     expect(ws.projectDir).toBe("/tmp/study");
     expect(ws.projectName).toBe("Study");
     expect(ws.recordingTablePath).toBe("/tmp/study/recording_table.csv");
+    expect(ws.activeProjectInitialized).toBe(false);
+  });
+
+  it("rememberActiveProjectInitialized updates only the init flag", () => {
+    applyActiveProject(sampleProject);
+    rememberActiveProjectInitialized(true);
+    expect(loadWorkspace().activeProjectInitialized).toBe(true);
+    expect(loadWorkspace().activeProjectId).toBe("p1");
+    rememberActiveProjectInitialized(true);
+    expect(loadWorkspace().activeProjectInitialized).toBe(true);
   });
 
   it("applyActiveProject stores project kind", () => {
@@ -130,6 +141,14 @@ describe("project workspace", () => {
     const ws = loadWorkspace();
     expect(ws.activeProjectId).toBeNull();
     expect(ws.projectDir).toBeNull();
+    expect(ws.activeProjectInitialized).toBeNull();
+  });
+
+  it("reconcileWorkspaceWithProjects stores initialization of the active project", () => {
+    applyActiveProject(sampleProject);
+    reconcileWorkspaceWithProjects([{ ...sampleProject, initialized: true }]);
+    expect(loadWorkspace().activeProjectInitialized).toBe(true);
+    expect(loadWorkspace().activeProjectId).toBe("p1");
   });
 
   it("clearActiveProjectIf returns path for notice", () => {

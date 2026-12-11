@@ -6,14 +6,16 @@ import {
   pipelineNavInactiveForWorkspace,
   predictNavInactive,
   predictNavInactiveForWorkspace,
+  predictNavNeedsInit,
+  navNeedsRecordingRow,
   projectRequiredNavInactive,
   type NavItemId,
   type ShellFocusInput,
 } from "./navigation";
 
 function workspace(
-  patch: Partial<ShellFocusInput>,
-): ShellFocusInput {
+  patch: Partial<ShellFocusInput & { activeProjectInitialized?: boolean | null }>,
+): ShellFocusInput & { activeProjectInitialized?: boolean | null } {
   return {
     activeProjectId: "p1",
     projectDir: "/tmp/demo",
@@ -93,6 +95,60 @@ describe("predictNavInactive", () => {
         }),
       ),
     ).toBe(false);
+  });
+
+  it("keeps Predictions inactive until the active project is initialized", () => {
+    expect(
+      predictNavNeedsInit({
+        activeProjectId: "p1",
+        projectDir: "/tmp/demo",
+        activeProjectInitialized: false,
+      }),
+    ).toBe(true);
+    expect(
+      predictNavNeedsInit({
+        activeProjectId: "p1",
+        projectDir: "/tmp/demo",
+        activeProjectInitialized: true,
+      }),
+    ).toBe(false);
+    expect(
+      predictNavNeedsInit({
+        activeProjectId: "p1",
+        projectDir: "/tmp/demo",
+        activeProjectInitialized: null,
+      }),
+    ).toBe(false);
+    expect(
+      predictNavNeedsInit({
+        activeProjectId: null,
+        projectDir: null,
+        activeProjectInitialized: false,
+      }),
+    ).toBe(false);
+    expect(
+      predictNavInactiveForWorkspace(
+        workspace({ activeProjectInitialized: false }),
+      ),
+    ).toBe(true);
+    expect(
+      predictNavInactiveForWorkspace(
+        workspace({
+          activeProjectFocus: "training",
+          activeProjectInitialized: true,
+        }),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("navNeedsRecordingRow", () => {
+  it("locks Recognition only when the recording table is known to be empty", () => {
+    expect(navNeedsRecordingRow(0)).toBe(true);
+    expect(navNeedsRecordingRow(1)).toBe(false);
+    expect(navNeedsRecordingRow(null)).toBe(false);
+    expect(navNeedsRecordingRow(undefined)).toBe(false);
+    expect(navNeedsRecordingRow(Number.NaN)).toBe(false);
   });
 });
 

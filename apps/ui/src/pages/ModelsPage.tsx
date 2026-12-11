@@ -17,11 +17,15 @@ import { ModelsStudio } from "../components/ModelsStudio";
 import { useBusyGuard } from "../hooks/useBusyGuard";
 import { useSidecarStatus } from "../hooks/useSidecarStatus";
 import { useTrackJobInLab } from "../hooks/useTrackJobInLab";
+import { useProjectSummary } from "../hooks/useProjectSummary";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { isAbortError } from "../lib/fetchErrors";
 import { joinFsPath } from "../lib/joinFsPath";
-import { pipelineNavInactiveForWorkspace } from "../layout/navigation";
-import { modelRowKey } from "../lib/modelsStudio";
+import {
+  navNeedsRecordingRow,
+  pipelineNavInactiveForWorkspace,
+} from "../layout/navigation";
+import { modelRowKey, modelTestAwaitingCompat } from "../lib/modelsStudio";
 import { formatUserFacingErrorRequired } from "../lib/userFacingError";
 import { pickDirectory } from "../platform/dialog";
 import { revealInFileManager } from "../platform/shell";
@@ -36,6 +40,11 @@ export function ModelsPage() {
   const navigate = useNavigate();
   const { online, engineReady } = useSidecarStatus();
   const workspace = useWorkspace();
+  const { summary } = useProjectSummary(workspace.activeProjectId);
+  const trainingFocusBlocked = pipelineNavInactiveForWorkspace(workspace);
+  const trainingNeedsRecording = navNeedsRecordingRow(
+    summary?.readiness_lines.recordings.table_rows,
+  );
   const trackJobInLab = useTrackJobInLab();
   const { busy, runBusy } = useBusyGuard();
   const noticeTimer = useRef<number | null>(null);
@@ -53,6 +62,8 @@ export function ModelsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [compatBlocked, setCompatBlocked] = useState(false);
   const [compatUnchecked, setCompatUnchecked] = useState(false);
+  /** Selection key whose detail request succeeded. Anything else keeps «Тест» off. */
+  const [compatSettledKey, setCompatSettledKey] = useState<string | null>(null);
 
   const showNotice = useCallback((text: string) => {
     setNotice(text);
@@ -112,15 +123,28 @@ export function ModelsPage() {
     () => models.find((m) => modelRowKey(m) === selectedId) ?? null,
     [models, selectedId],
   );
+  const selectionKey =
+    selected && sidecarReady ? `${projectDir ?? ""}::${modelRowKey(selected)}` : "";
+  const testAwaitingCompat = modelTestAwaitingCompat(
+    selected?.kind,
+    compatSettledKey,
+    selectionKey,
+  );
 
   useEffect(() => {
     if (!selected || !sidecarReady) {
       setDetail(null);
       setCompatBlocked(false);
       setCompatUnchecked(false);
+      setCompatSettledKey(null);
       return;
     }
+    const key = `${projectDir ?? ""}::${modelRowKey(selected)}`;
     let cancelled = false;
+    setDetail(null);
+    setCompatBlocked(false);
+    setCompatUnchecked(false);
+    setCompatSettledKey(null);
     setDetailLoading(true);
     void fetchModelDetail(selected.id, projectDir ?? undefined)
       .then((d) => {
@@ -135,6 +159,7 @@ export function ModelsPage() {
                 d.compatibility.reason === "no_project"),
           ),
         );
+        setCompatSettledKey(key);
         setError(null);
       })
       .catch((err) => {
@@ -142,6 +167,7 @@ export function ModelsPage() {
         setDetail(null);
         setCompatBlocked(false);
         setCompatUnchecked(false);
+        setCompatSettledKey(null);
         setError(formatUserFacingErrorRequired(err, t));
       })
       .finally(() => {
@@ -153,8 +179,14 @@ export function ModelsPage() {
   }, [selected, sidecarReady, projectDir]);
 
   const onSelect = (model: OrcaiModel) => {
-    setSelectedId(modelRowKey(model));
+    const next = modelRowKey(model);
     setNotice(null);
+    if (next === selectedId) return;
+    setSelectedId(next);
+    setDetail(null);
+    setCompatBlocked(false);
+    setCompatUnchecked(false);
+    setCompatSettledKey(null);
   };
 
   const onUse = async () => {
@@ -190,6 +222,7 @@ export function ModelsPage() {
         }
         navigate("/predict", {
           state: {
+            tab: "run",
             model: selected.id,
             ...(isTrained ? { modelDir: selected.path } : {}),
           },
@@ -203,7 +236,7 @@ export function ModelsPage() {
   };
 
   const onFinetune = () => {
-    if (pipelineNavInactiveForWorkspace(workspace)) return;
+    if (trainingFocusBlocked || trainingNeedsRecording) return;
     if (!selected) {
       setError(t("models.finetuneNeedSelect"));
       return;
@@ -216,6 +249,7 @@ export function ModelsPage() {
 
   const onTest = async () => {
     if (!selected || selected.kind !== "trained" || !projectDir) return;
+    if (testAwaitingCompat) return;
     if (!engineReady) {
       setError(t("models.engineRequired"));
       return;
@@ -363,10 +397,16 @@ export function ModelsPage() {
       notice={notice}
       compatBlocked={compatBlocked}
       compatUnchecked={compatUnchecked}
+      testAwaitingCompat={testAwaitingCompat}
       onSelect={onSelect}
       onUse={() => void onUse()}
       onFinetune={onFinetune}
-      finetuneBlocked={pipelineNavInactiveForWorkspace(workspace)}
+      finetuneBlocked={trainingFocusBlocked || trainingNeedsRecording}
+      finetuneBlockedTitle={
+        !trainingFocusBlocked && trainingNeedsRecording
+          ? t("app.navRequiresRecordingRow")
+          : undefined
+      }
       onTest={() => void onTest()}
       onOpenFolder={() => void onOpenFolder()}
       onImport={() => void onImport()}

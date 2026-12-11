@@ -48,6 +48,20 @@ export function formatImportFailureReason(
   return error;
 }
 
+/** Whole-import failure raised when every file is a duplicate. */
+const IMPORT_ALL_FAILED_DUPLICATE =
+  /^All \d+ file\(s\) failed to import\. First error: duplicate(?:[.\s]|$)/;
+
+export function formatImportAllFailedMessage(
+  message: string,
+  t?: (key: string, options?: Record<string, unknown>) => string,
+): string | null {
+  if (!IMPORT_ALL_FAILED_DUPLICATE.test(message.trim())) return null;
+  return t
+    ? t("projects.importAllFailedDuplicate")
+    : "A file with this name is already in the project.";
+}
+
 export function formatPartialImportError(
   failed: ImportFailedRow[],
   t?: (key: string, options?: Record<string, unknown>) => string,

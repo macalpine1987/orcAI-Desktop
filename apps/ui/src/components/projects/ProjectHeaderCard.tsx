@@ -4,20 +4,13 @@ import {
   PROJECT_FOCUSES,
   type ProjectFocus,
   type ProjectRecord,
-  type ProjectRecordingTable,
   type ProjectSummary,
 } from "../../api/projects";
-import {
-  classesCountLabel,
-  focusLabel,
-  formatTotalHours,
-  totalDurationSec,
-} from "../../lib/projectsStudio";
+import { focusLabel } from "../../lib/projectsStudio";
 
 type Props = {
   project: ProjectRecord;
-  summary: ProjectSummary | null;
-  table: ProjectRecordingTable | null;
+  summary?: ProjectSummary | null;
   focus: ProjectFocus;
   isActive: boolean;
   busy: boolean;
@@ -35,8 +28,7 @@ type Props = {
  */
 export function ProjectHeaderCard({
   project,
-  summary,
-  table,
+  summary = null,
   focus,
   isActive,
   busy,
@@ -46,11 +38,6 @@ export function ProjectHeaderCard({
   onInit,
 }: Props) {
   const { t } = useTranslation();
-  const wavCount = table?.rows.filter((r) => r.wav_exists).length ?? project.wav_count;
-  const hours = table ? formatTotalHours(totalDurationSec(table.rows), t) : null;
-  const annotations = summary?.readiness_lines.annotations ?? null;
-  const calls = table?.calls ?? [];
-  const classes = classesCountLabel(calls, (annotations?.annotated ?? 0) > 0, t);
   const inferred = (summary?.focus_source ?? project.focus_source) === "inferred";
 
   return (
@@ -123,40 +110,6 @@ export function ProjectHeaderCard({
               {t("projects.studio.actions.deleteProject")}
             </button>
           </div>
-        </div>
-      </div>
-
-      <div className="ps-header-metrics">
-        <div className="min-w-0">
-          <span className="ps-metric-label">{t("projects.studio.header.recordings")}</span>
-          <span className="ps-metric-value">
-            {t("projects.studio.header.wavCount", { count: wavCount })}
-            {hours ? ` · ${hours}` : ""}
-          </span>
-          {(table != null ? !table.table_exists : project.recording_table_path == null) ? (
-            <span className="ps-metric-sub ps-text-warn">
-              {t("projects.studio.table.tableMissing")}
-            </span>
-          ) : null}
-        </div>
-        {focus !== "recognition" ? (
-          <div className="min-w-0">
-            <span className="ps-metric-label">{t("projects.studio.header.annotations")}</span>
-            <span className="ps-metric-value">
-              {annotations
-                ? annotations.total > 0
-                  ? t("projects.studio.header.annotatedOf", {
-                      annotated: annotations.annotated,
-                      total: annotations.total,
-                    })
-                  : String(annotations.annotated)
-                : "—"}
-            </span>
-          </div>
-        ) : null}
-        <div className="min-w-0">
-          <span className="ps-metric-label">{t("projects.studio.header.classes")}</span>
-          <span className="ps-metric-value">{classes}</span>
         </div>
       </div>
     </header>

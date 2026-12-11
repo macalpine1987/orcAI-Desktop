@@ -251,25 +251,25 @@ export function SettingsPathsPanel() {
           if (busy !== "reset") setConfirmReset(false);
         }}
       >
-        <p className="mb-4 text-sm text-foreground-muted">
+        <p className="text-sm text-foreground-muted">
           {t("settings.pathFactoryResetBody")}
         </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void onConfirmReset()}
-            disabled={busy === "reset"}
-            className="rounded bg-red-600 px-3 py-2 text-sm text-white disabled:opacity-40"
-          >
-            {t("settings.pathFactoryResetConfirm")}
-          </button>
+        <div className="modal-dialog-actions">
           <button
             type="button"
             onClick={() => setConfirmReset(false)}
             disabled={busy === "reset"}
-            className="mat-btn px-3 py-2 text-sm underline disabled:opacity-40"
+            className="ps-btn"
           >
             {t("settings.pathFactoryResetCancel")}
+          </button>
+          <button
+            type="button"
+            onClick={() => void onConfirmReset()}
+            disabled={busy === "reset"}
+            className="ps-btn ps-btn-danger"
+          >
+            {t("settings.pathFactoryResetConfirm")}
           </button>
         </div>
       </ConfirmDialog>

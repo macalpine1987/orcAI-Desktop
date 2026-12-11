@@ -5,6 +5,7 @@ import {
   filterResultsRows,
   formatKpiDuration,
   formatResultsModels,
+  formatResultsThresholdWell,
   formatResultsThresholds,
   groupRowsByRecording,
   recordingsInRowOrder,
@@ -78,6 +79,17 @@ describe("resultsStudio", () => {
     const cols = text.trim().split("\t");
     expect(cols[2]).toBe("WHISTLE");
     expect(suggestedAudacityName("a.wav")).toBe("a_audacity.txt");
+    expect(suggestedAudacityName("a.wav", "predicted", "orcai-isl-v1", 1)).toBe(
+      "a_c1_predicted_orcai-isl-v1_audacity.txt",
+    );
+  });
+
+  it("splits Audacity files when one recording has two channels", () => {
+    const grouped = groupRowsByRecording([
+      row({ id: "1", label: "WHISTLE", recording: "a.wav", channel: 1, model: "m" }),
+      row({ id: "2", label: "BUZZ", recording: "a.wav", channel: 2, model: "m" }),
+    ]);
+    expect(grouped.size).toBe(2);
   });
 
   it("recordingsInRowOrder keeps first-seen unique names", () => {
@@ -338,6 +350,13 @@ describe("resultsStudio", () => {
     expect(formatResultsModels([])).toBe("—");
     expect(formatResultsThresholds([])).toBe("—");
     expect(formatResultsModels(["orcai-isl-v1"])).toBe("orcai-isl-v1");
+    expect(formatResultsThresholdWell([0.3, 0.5, 0.7])).toEqual({
+      text: "0.30 / 0.50 / 0.70",
+    });
+    expect(formatResultsThresholdWell([0.2, 0.4, 0.5, 0.8, 0.9])).toEqual({
+      text: "0.20 / 0.40 / +3",
+      title: "0.20 / 0.40 / 0.50 / 0.80 / 0.90",
+    });
   });
 
   it("seeds minProb only for the predicted source", () => {

@@ -37,14 +37,27 @@ def resolve_call_duration_limits(params: dict[str, Any]) -> str | None:
         return None
 
     token = str(explicit).strip()
+    if not token:
+        return None
     if token in ("project", "auto"):
         project_dir = params.get("project_dir")
         if project_dir:
             root = Path(str(project_dir))
             if root.is_dir():
-                for path in sorted(root.glob("*_call_duration_limits.json")):
-                    if path.is_file():
-                        return str(path.resolve())
+                newest: Path | None = None
+                newest_mtime = -1.0
+                for path in root.glob("*_call_duration_limits.json"):
+                    if not path.is_file():
+                        continue
+                    try:
+                        mtime = path.stat().st_mtime
+                    except OSError:
+                        continue
+                    if newest is None or mtime >= newest_mtime:
+                        newest = path
+                        newest_mtime = mtime
+                if newest is not None:
+                    return str(newest.resolve())
         return _default_call_duration_limits_path()
     if token == "default":
         return _default_call_duration_limits_path()

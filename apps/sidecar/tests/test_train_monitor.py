@@ -177,6 +177,16 @@ class TrainMonitorTests(unittest.TestCase):
         floored = read_reduce_lr_callback(Model(), 1e-7)
         assert floored is not None
         self.assertTrue(floored["at_min_lr"])
+
+        class BareModel:
+            pass
+
+        from_fit = read_reduce_lr_callback(
+            BareModel(), 1e-4, [ReduceLROnPlateau()]
+        )
+        assert from_fit is not None
+        self.assertEqual(from_fit["in_epochs"], 3)
+        self.assertIsNone(read_reduce_lr_callback(BareModel(), 1e-4))
         self.assertIsNone(floored["in_epochs"])
 
     def test_pending_train_can_stop(self) -> None:
@@ -350,6 +360,103 @@ class TrainMonitorTests(unittest.TestCase):
             self.assertEqual(live["epoch"], 0)
             self.assertTrue(live.get("session_reset"))
 
+    def test_failed_job_ignores_previous_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "demo_orcai_parameter.json").write_text(
+                json.dumps({"name": "m1", "model": {"epochs": 30, "monitor": "val_MBA"}}),
+                encoding="utf-8",
+            )
+            model_dir = root / "models" / "m1"
+            model_dir.mkdir(parents=True)
+            (model_dir / "training_history.json").write_text(
+                json.dumps({"val_MBA": [0.5, 0.6]}),
+                encoding="utf-8",
+            )
+            (model_dir / "desktop_train_monitor.json").write_text(
+                json.dumps(
+                    {
+                        "job_id": "job-old",
+                        "epoch": 2,
+                        "epochs": 30,
+                        "elapsed_sec": 40,
+                        "remaining_sec": 1000,
+                        "history": {"val_MBA": [0.5, 0.6]},
+                        "metrics": {"val_MBA": 0.6},
+                        "best_value": 0.6,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            jobs = [
+                {
+                    "id": "job-new",
+                    "command": "train",
+                    "status": "failed",
+                    "updated_at": 200.0,
+                    "error": "stopped before fit",
+                    "params": {
+                        "project_dir": str(root),
+                        "output_dir": str(root / "models"),
+                    },
+                }
+            ]
+            snap = inspect_train_monitor(root, orcai_name="demo", jobs=jobs)
+            self.assertEqual(snap["phase"], "error")
+            self.assertEqual(snap["history"], {})
+            self.assertIsNone(snap["metrics"]["val_MBA"])
+            self.assertIsNone(snap["best_value"])
+            self.assertIsNone(snap["remaining_sec"])
+
+    def test_cancelled_job_has_no_remaining_time(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "demo_orcai_parameter.json").write_text(
+                json.dumps({"name": "m1", "model": {"epochs": 30, "monitor": "val_MBA"}}),
+                encoding="utf-8",
+            )
+            model_dir = root / "models" / "m1"
+            model_dir.mkdir(parents=True)
+            (model_dir / "desktop_train_monitor.json").write_text(
+                json.dumps(
+                    {
+                        "job_id": "job-stop",
+                        "epoch": 1,
+                        "epochs": 30,
+                        "elapsed_sec": 12,
+                        "remaining_sec": 500,
+                        "history": {"val_MBA": [0.4]},
+                        "metrics": {"val_MBA": 0.4},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            jobs = [
+                {
+                    "id": "job-stop",
+                    "command": "train",
+                    "status": "cancelled",
+                    "updated_at": 100.0,
+                    "params": {
+                        "project_dir": str(root),
+                        "output_dir": str(root / "models"),
+                    },
+                }
+            ]
+            snap = inspect_train_monitor(root, orcai_name="demo", jobs=jobs)
+            self.assertEqual(snap["phase"], "cancelled")
+            self.assertIsNone(snap["remaining_sec"])
+
+    def test_reduce_lr_patience_fallback_matches_orcai(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "demo_orcai_parameter.json").write_text(
+                json.dumps({"name": "m1", "model": {"epochs": 30, "monitor": "val_MBA"}}),
+                encoding="utf-8",
+            )
+            snap = inspect_train_monitor(root, orcai_name="demo", jobs=[])
+            self.assertEqual(snap["reduce_lr"]["patience"], 3)
+
     def test_failed_job_exposes_job_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -421,6 +528,7 @@ class TrainMonitorTests(unittest.TestCase):
             "def on_test_batch_end(self, batch: int, logs: Any = None)",
             live_src,
         )
+        self.assertIn("callback.fit_callbacks = cbs", live_src)
         end = live_src.index("def on_train_end")
         abort = live_src.index("def _abort_if_cancelled")
         self.assertNotIn("_abort_if_cancelled", live_src[end:abort])

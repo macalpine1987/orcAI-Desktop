@@ -49,6 +49,8 @@ type Options = {
   online: boolean;
   capabilities: SidecarCapabilities | null | undefined;
   active: PredictQueueFile | null | undefined;
+  /** Changes when Predict is shown, so a model trained or imported since the last visit is listed. */
+  modelsRefreshKey: string;
 };
 
 /** Local tab / settings / profile / filter state for Predict page. */
@@ -60,6 +62,7 @@ export function usePredictPageLocalState({
   online,
   capabilities,
   active,
+  modelsRefreshKey,
 }: Options) {
   const [activeTab, setActiveTabState] = useState<PredictTabId>(loadPredictActiveTab);
   const [analysisTabHint, setAnalysisTabHint] = useState(false);
@@ -171,12 +174,27 @@ export function usePredictPageLocalState({
 
   useEffect(() => {
     if (!modelsAvailable) return;
-    void fetchModels(workspace.projectDir ?? undefined)
-      .then(setModels)
+    let cancelled = false;
+    const fresh = modelsRefreshKey.startsWith("predict:");
+    void fetchModels(
+      workspace.projectDir ?? undefined,
+      fresh ? { fresh: true } : undefined,
+    )
+      .then((list) => {
+        if (!cancelled) setModels(list);
+      })
       .catch(() => {
-        setModels(capabilities?.builtin_models ?? []);
+        if (!cancelled) setModels(capabilities?.builtin_models ?? []);
       });
-  }, [modelsAvailable, workspace.projectDir, capabilities?.builtin_models]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    modelsAvailable,
+    workspace.projectDir,
+    capabilities?.builtin_models,
+    modelsRefreshKey,
+  ]);
 
   useEffect(() => {
     predictMountedRef.current = true;

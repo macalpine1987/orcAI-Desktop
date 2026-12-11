@@ -165,19 +165,15 @@ export function PredictAdvancedParamsDialog({
             </select>
           </label>
 
-          <div className="mt-4 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded border border-border px-3 py-1.5 text-sm hover:bg-muted"
-            >
+          <div className="modal-dialog-actions">
+            <button type="button" onClick={onCancel} className="ps-btn">
               {t("common.cancel")}
             </button>
             <button
               type="button"
               disabled={disabled}
               onClick={apply}
-              className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg disabled:opacity-40"
+              className="ps-btn ps-btn-primary"
             >
               {t("predict.run.advancedDialogApply")}
             </button>

@@ -210,15 +210,71 @@ export function parseParameterIntoDraft(
   const calls = data.calls;
   let classes = draft.classes;
   if (Array.isArray(calls) && calls.every((c) => typeof c === "string")) {
-    const selected = new Set(calls as string[]);
-    classes = draft.classes.map((c) => ({ ...c, selected: selected.has(c.id) }));
+    classes = classesFromParameterCalls(draft.classes, calls as string[]);
   }
   return { ...draft, spectro, model, classes };
+}
+
+/** File order, then wizard rows the file does not list (those stay unselected). */
+function classesFromParameterCalls(
+  rows: TrainWizardDraft["classes"],
+  calls: string[],
+): TrainWizardDraft["classes"] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const ordered: TrainWizardDraft["classes"] = [];
+  const seen = new Set<string>();
+  for (const id of calls) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const existing = byId.get(id);
+    ordered.push(
+      existing
+        ? { ...existing, selected: true }
+        : {
+            id,
+            count: 0,
+            recordings: 0,
+            duration_sec: 0,
+            coverage: 0,
+            selected: true,
+          },
+    );
+  }
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    ordered.push({ ...row, selected: false });
+  }
+  return ordered;
 }
 
 function parsePositiveFloat(raw: string, fallback: number): number {
   const n = Number(String(raw).trim().replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function plainParameterObject(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== "object" || value == null || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+/**
+ * Write the wizard's fields into the project file.
+ * Keys the form does not edit (top-level or inside model / spectrogram / snippets) stay.
+ */
+export function mergeDraftParameterJson(
+  existing: Record<string, unknown> | null | undefined,
+  draft: TrainWizardDraft,
+): Record<string, unknown> {
+  const overlay = draftToParameterJson(draft);
+  const base = plainParameterObject(existing);
+  if (!base) return overlay;
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(overlay)) {
+    const prev = plainParameterObject(base[key]);
+    const next = plainParameterObject(value);
+    out[key] = prev && next ? { ...prev, ...next } : value;
+  }
+  return out;
 }
 
 export function draftToParameterJson(draft: TrainWizardDraft): Record<string, unknown> {
@@ -319,8 +375,41 @@ export function draftToHpsParameterJson(hps: HpsFields): Record<string, unknown>
 }
 
 export function hpsFileNameForModel(modelName: string): string {
-  const safe = (modelName.trim() || "model").replace(/[^\w.\-]+/g, "_");
-  return `${safe}_hps_parameter.json`;
+  const trimmed = modelName.trim();
+  const safe = (trimmed || "model").replace(/[^\p{L}\p{N}_.\-]+/gu, "_");
+  return `${safe || "model"}_hps_parameter.json`;
+}
+
+/** Folder name under models/. Rejects a path that would leave that folder. */
+export function modelNameOk(name: string): boolean {
+  const trimmed = name.trim();
+  if (!trimmed) return false;
+  if (/[/\\]/.test(trimmed) || trimmed.includes("..")) return false;
+  return true;
+}
+
+export function positiveIntOk(value: number): boolean {
+  return Number.isInteger(value) && value >= 1;
+}
+
+/** Learning rate and its floor: a finite number greater than zero. */
+export function positiveRateOk(raw: string): boolean {
+  const n = Number(String(raw).trim().replace(",", "."));
+  return Number.isFinite(n) && n > 0;
+}
+
+export function modelTrainNumbersOk(model: ModelFields): boolean {
+  return (
+    positiveIntOk(model.epochs) &&
+    positiveIntOk(model.batch_size) &&
+    positiveIntOk(model.kernel_size) &&
+    positiveIntOk(model.lstm_units) &&
+    positiveIntOk(model.n_batch_train) &&
+    positiveIntOk(model.n_batch_val) &&
+    positiveIntOk(model.n_batch_test) &&
+    positiveRateOk(model.learning_rate) &&
+    positiveRateOk(model.reduce_lr_min_learning_rate)
+  );
 }
 
 /**
@@ -366,6 +455,8 @@ export function formatCallsLiteral(calls: string[]): string {
 /**
  * Parse a number input without turning "", ".", "-" into 0/NaN mid-edit.
  * Incomplete or invalid text keeps ``fallback`` (previous draft value).
+ * Step fields that must stay empty while the user retypes use
+ * ``commitWizardNumber`` and keep the raw text until blur.
  */
 export function parseWizardNumber(raw: string, fallback: number): number {
   const t = raw.trim().replace(",", ".");
@@ -374,25 +465,98 @@ export function parseWizardNumber(raw: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-export function splitSumOk(spectro: SpectroFields): boolean {
-  const s = spectro.train + spectro.val + spectro.test;
-  return Math.abs(s - 1) < 1e-6;
+/** A finished number, or null while the field is empty or still being typed. */
+export function commitWizardNumber(raw: string): number | null {
+  const t = raw.trim().replace(",", ".");
+  if (!t || t === "-" || t === "." || t === "-." || t.endsWith(".")) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
 }
 
-/** Rough train ETA for step 4 (m11); baseline ≈ 4h10m at factory epochs×batches. */
-export function estimateTrain(model: ModelFields): { hours: number; minutes: number } {
-  const work = Math.max(1, model.epochs) * Math.max(1, model.n_batch_train);
-  const baseline = 30 * 3750;
-  const totalMin = Math.max(1, Math.round((work / baseline) * 250));
+export function splitSumOk(spectro: SpectroFields): boolean {
+  const parts = [spectro.train, spectro.val, spectro.test];
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return false;
+  const sum = parts.reduce((total, n) => total + n, 0);
+  return Math.abs(sum - 1) < 1e-6;
+}
+
+/** Batches per epoch that fit the train split, and the number typed on step 4. */
+export function trainBatchesThatFit(
+  model: ModelFields,
+  trainSnippets?: number | null,
+): { fit: number; requested: number } {
+  const requested = Math.max(1, model.n_batch_train);
+  let fit = requested;
+  if (
+    typeof trainSnippets === "number" &&
+    Number.isFinite(trainSnippets) &&
+    trainSnippets >= 0 &&
+    model.batch_size > 0
+  ) {
+    fit = Math.max(1, Math.min(requested, Math.floor(trainSnippets / model.batch_size)));
+  }
+  return { fit, requested };
+}
+
+/** Factory run the step-4 guess is scaled from: 30×3750 batches ≈ 4h 10m. */
+export const TRAIN_ESTIMATE_FACTORY_EPOCHS = 30;
+export const TRAIN_ESTIMATE_FACTORY_BATCHES = 3750;
+export const TRAIN_ESTIMATE_FACTORY_MINUTES = 250;
+/**
+ * One epoch is not scaled below this. A short train split would otherwise
+ * turn 30 epochs into a few minutes.
+ */
+export const TRAIN_ESTIMATE_EPOCH_FLOOR_MIN = 4;
+
+/**
+ * Rough train ETA for step 4 (m11); baseline ≈ 4h10m at factory epochs×batches.
+ * When the snippet calculator has a train-split count, the batch term is the
+ * number that actually fits (`floor(snippets / batch_size)`), not the typed
+ * `n_batch_train` that orcAI would later clamp. An epoch stays at least
+ * {@link TRAIN_ESTIMATE_EPOCH_FLOOR_MIN} minutes.
+ */
+export function estimateTrain(
+  model: ModelFields,
+  trainSnippets?: number | null,
+): { hours: number; minutes: number } {
+  const { fit } = trainBatchesThatFit(model, trainSnippets);
+  const epochs = Math.max(1, model.epochs);
+  const linear =
+    (epochs * fit) /
+    (TRAIN_ESTIMATE_FACTORY_EPOCHS * TRAIN_ESTIMATE_FACTORY_BATCHES) *
+    TRAIN_ESTIMATE_FACTORY_MINUTES;
+  const perEpoch = linear / epochs;
+  const totalMin =
+    perEpoch >= TRAIN_ESTIMATE_EPOCH_FLOOR_MIN
+      ? Math.max(1, Math.round(linear))
+      : Math.max(1, Math.round(epochs * TRAIN_ESTIMATE_EPOCH_FLOOR_MIN));
   return { hours: Math.floor(totalMin / 60), minutes: totalMin % 60 };
+}
+
+/** One-epoch time when the run was held at the epoch floor, otherwise omitted. */
+export function trainPerEpochFloor(
+  model: ModelFields,
+  trainSnippets?: number | null,
+): { hours: number; minutes: number } | undefined {
+  const epochs = Math.max(1, Math.floor(model.epochs) || 1);
+  if (epochs <= 1) return undefined;
+  const one = estimateTrain({ ...model, epochs: 1 }, trainSnippets);
+  if (one.hours !== 0 || one.minutes !== TRAIN_ESTIMATE_EPOCH_FLOOR_MIN) return undefined;
+  const full = estimateTrain(model, trainSnippets);
+  if (full.hours * 60 + full.minutes !== epochs * TRAIN_ESTIMATE_EPOCH_FLOOR_MIN) return undefined;
+  return one;
 }
 
 /** Duration as «H ч M м» for wizard class table (m09). */
 export function formatDurationHm(sec: number): { h: number; m: number } | null {
   if (!sec || sec <= 0) return null;
-  const h = Math.floor(sec / 3600);
-  const m = Math.round((sec % 3600) / 60);
-  return { h, m: m === 60 ? 59 : m };
+  let h = Math.floor(sec / 3600);
+  let m = Math.round((sec % 3600) / 60);
+  if (m === 60) {
+    h += 1;
+    m = 0;
+  }
+  return { h, m };
 }
 
 /** Prefer project-relative path when the absolute path is under projectDir. */
@@ -445,7 +609,9 @@ export function sanitizeWizardDataPaths(
     if (root) {
       if (isOutsideProjectPath(v, root)) return fallback;
       v = toProjectRelativePath(v, root);
-      if (isOutsideProjectPath(v, root)) return fallback;
+      if (!v || v === "." || v === "./" || isOutsideProjectPath(v, root)) {
+        return fallback;
+      }
     } else if (/^[a-zA-Z]:\//.test(v.replace(/\\/g, "/")) || v.startsWith("/")) {
       return fallback;
     }

@@ -1,5 +1,5 @@
 /** Pure Next-button gates for TrainWizard (move-only extract). */
-import { splitSumOk } from "./defaults";
+import { modelNameOk, modelTrainNumbersOk, splitSumOk } from "./defaults";
 import {
   finetuneDataStepCanNext,
   finetuneLockMatchesSelection,
@@ -55,7 +55,8 @@ export function canNext(args: {
   }
   if (draft.step === "spectro") return splitSumOk(draft.spectro);
   if (draft.step === "model") {
-    if (!draft.model.name.trim()) return false;
+    if (!modelNameOk(draft.model.name)) return false;
+    if (!modelTrainNumbersOk(draft.model)) return false;
     if (
       draft.scenario === "finetune" &&
       finetuneOutputCollidesWithBase(
@@ -129,6 +130,12 @@ export function nextBlockedReason(args: {
   if (draft.step === "model" && !draft.model.name.trim()) {
     return t("wizard.needModelName");
   }
+  if (draft.step === "model" && !modelNameOk(draft.model.name)) {
+    return t("wizard.modelNameInvalid");
+  }
+  if (draft.step === "model" && !modelTrainNumbersOk(draft.model)) {
+    return t("wizard.modelNumbersInvalid");
+  }
   if (
     draft.step === "model" &&
     draft.scenario === "finetune" &&
@@ -141,6 +148,9 @@ export function nextBlockedReason(args: {
   }
   if (draft.step === "model" && draft.scenario === "finetune" && modelDirTaken) {
     return t("wizard.finetuneNameTaken");
+  }
+  if (draft.step === "spectro" && !splitSumOk(draft.spectro)) {
+    return t("wizard.splitMustBeOne");
   }
   return null;
 }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { formatUserFacingErrorRequired } from "../lib/userFacingError";
 import {
@@ -28,19 +28,26 @@ import { useSaveNotice } from "../ui/saveNotice";
 import { saveWorkspace } from "../workspace/storage";
 import { downloadTextFile } from "../lib/downloadBlob";
 import { useLabSectionActive } from "../layout/LabSectionActiveContext";
+import { isResultsPath } from "../layout/labKeepAlivePaths";
+import { useProjectSummary } from "../hooks/useProjectSummary";
 import {
+  fallbackResultsSource,
+  readResultsSourceFlags,
+  resultsSectionInactive,
+} from "../lib/resultsSourcePresence";
+import {
+  clearResultsSnapshotsForTests,
+  readResultsSnapshot,
+  rememberResultsSnapshot,
+  resultsScanMatchesProject,
   resultsSnapshotIsFresh,
-  type ResultsSnapshotEntry,
+  resultsSnapshotKey,
+  resultsSnapshotRevision,
+  subscribeResultsSnapshots,
 } from "../lib/resultsSummaryCache";
 
-const resultsSnapshots = new Map<string, ResultsSnapshotEntry>();
-const RESULTS_SNAPSHOT_CACHE_MAX = 16;
 /** Cap cached row arrays so LRU does not retain unbounded detection lists. */
 const RESULTS_SNAPSHOT_ROWS_MAX = 5_000;
-
-function resultsSnapshotKey(projectDir: string, source: ResultsSource): string {
-  return `${projectDir}\0${source}`;
-}
 
 /**
  * Keep KPIs/meta from the full summary response; trim `rows` to a display/cache
@@ -58,29 +65,17 @@ function slimResultsSnapshotForCache(
   };
 }
 
-function rememberResultsSnapshot(
-  key: string,
-  res: ResultsSummaryResponse,
-): void {
-  const cached = slimResultsSnapshotForCache(res);
-  if (resultsSnapshots.has(key)) resultsSnapshots.delete(key);
-  resultsSnapshots.set(key, { res: cached, fetchedAt: Date.now() });
-  while (resultsSnapshots.size > RESULTS_SNAPSHOT_CACHE_MAX) {
-    const oldest = resultsSnapshots.keys().next().value;
-    if (oldest == null || oldest === key) break;
-    resultsSnapshots.delete(oldest);
-  }
+function storeResultsSnapshot(key: string, res: ResultsSummaryResponse): void {
+  rememberResultsSnapshot(key, slimResultsSnapshotForCache(res));
 }
 
-/** Vitest: drop module TTL cache between cases. */
-export function clearResultsSnapshotsForTests(): void {
-  resultsSnapshots.clear();
-}
+export { clearResultsSnapshotsForTests };
 
 export function ResultsPage() {
   const { t } = useTranslation();
   const publicationNames = useClassPublicationNames();
   const navigate = useNavigate();
+  const location = useLocation();
   const { notifySaved } = useSaveNotice();
   const { engineReady, online } = useSidecarStatus();
   const workspace = useWorkspace();
@@ -88,43 +83,97 @@ export function ResultsPage() {
 
   const [source, setSource] = useState<ResultsSource>("predicted");
   const [summary, setSummary] = useState<ResultsSummaryResponse | null>(null);
+  const summaryRef = useRef(summary);
+  summaryRef.current = summary;
   const [loading, setLoading] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const orcaiReady = engineReady;
+  const { summary: projectSummary } = useProjectSummary(workspace.activeProjectId);
+  const sourceFlags = useMemo(
+    () => readResultsSourceFlags(projectSummary?.results_sources),
+    [projectSummary],
+  );
+
+  useEffect(() => {
+    if (!sectionActive || !isResultsPath(location.pathname)) return;
+    if (!resultsSectionInactive(sourceFlags)) return;
+    navigate("/", { replace: true });
+  }, [sectionActive, location.pathname, sourceFlags, navigate]);
+
+  useEffect(() => {
+    const next = fallbackResultsSource(sourceFlags, source);
+    if (next) setSource(next);
+  }, [sourceFlags, source]);
+
+  const projectId = workspace.activeProjectId;
   const projectDir = workspace.projectDir;
+  const resultsRevision = useSyncExternalStore(
+    subscribeResultsSnapshots,
+    resultsSnapshotRevision,
+    resultsSnapshotRevision,
+  );
+  const scopeKey =
+    projectId && projectDir ? resultsSnapshotKey(projectId, projectDir, source) : "";
+  const [summaryScope, setSummaryScope] = useState(scopeKey);
+
+  // Drop the previous project's rows in the same render the workspace changes.
+  // The page stays mounted while hidden, so an effect-only clear painted the
+  // deleted project until the next visit finished loading.
+  if (summaryScope !== scopeKey) {
+    const cached = scopeKey ? readResultsSnapshot(scopeKey) : undefined;
+    const fresh = resultsSnapshotIsFresh(cached) ? cached?.res ?? null : null;
+    setSummaryScope(scopeKey);
+    setSummary(fresh);
+    setError(null);
+    setLoading(!fresh && Boolean(sectionActive && orcaiReady && scopeKey));
+  }
+
+  const summaryForProject =
+    summaryScope === scopeKey &&
+    summary &&
+    summary.source === source &&
+    projectDir &&
+    resultsScanMatchesProject(summary.scan_dir, projectDir)
+      ? summary
+      : null;
 
   useEffect(() => {
     if (!sectionActive) return;
-    if (!orcaiReady || !projectDir) {
+    if (!orcaiReady || !projectId || !projectDir) {
       setSummary(null);
       setLoading(false);
       return;
     }
-    const key = resultsSnapshotKey(projectDir, source);
-    const entry = resultsSnapshots.get(key);
+    const key = resultsSnapshotKey(projectId, projectDir, source);
+    const entry = readResultsSnapshot(key);
     const cached = entry?.res ?? null;
     let cancelled = false;
-    if (cached) {
+    if (cached && resultsSnapshotIsFresh(entry)) {
       setSummary(cached);
       setLoading(false);
       setError(null);
-    } else {
-      setSummary(null);
-      setLoading(true);
-      setError(null);
-    }
-    // Fresh snapshot within TTL → skip network on revisit.
-    if (resultsSnapshotIsFresh(entry)) {
       return () => {
         cancelled = true;
       };
     }
-    void fetchResultsSummary({ projectDir, source })
+    const shown = summaryRef.current;
+    const keepVisible =
+      shown != null &&
+      shown.source === source &&
+      resultsScanMatchesProject(shown.scan_dir, projectDir);
+    if (!keepVisible) setSummary(null);
+    setLoading(true);
+    setError(null);
+    // Cache miss always bypasses the sidecar TTL. A folder reused by a new
+    // project must not come back as the deleted project's summary. A label
+    // job drops the snapshot while this page is open; the rows stay until
+    // the new file summary arrives.
+    void fetchResultsSummary({ projectDir, source, fresh: true })
       .then((res) => {
         const slim = slimResultsSnapshotForCache(res);
-        rememberResultsSnapshot(key, slim);
+        storeResultsSnapshot(key, slim);
         if (!cancelled) {
           setSummary(slim);
           setError(null);
@@ -132,7 +181,7 @@ export function ResultsPage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          if (!cached) setSummary(null);
+          setSummary(null);
           setError(formatUserFacingErrorRequired(err, t));
         }
       })
@@ -142,7 +191,7 @@ export function ResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [sectionActive, orcaiReady, projectDir, source, t]);
+  }, [sectionActive, orcaiReady, projectId, projectDir, source, t, resultsRevision]);
 
   const onOpenDetection = useCallback(
     (row: ResultsSummaryRow) => {
@@ -208,7 +257,12 @@ export function ResultsPage() {
             const sample = group[0];
             const out = joinFsPath(
               dir,
-              suggestedAudacityName(sample?.recording ?? "labels", sample?.kind, sample?.model),
+              suggestedAudacityName(
+                sample?.recording ?? "labels",
+                sample?.kind,
+                sample?.model,
+                sample?.channel,
+              ),
             );
             await writeTextFile(out, text);
           }
@@ -221,7 +275,12 @@ export function ResultsPage() {
           const sample = group[0];
           downloadTextFile(
             rowsToAudacityText(group),
-            suggestedAudacityName(sample?.recording ?? "labels", sample?.kind, sample?.model),
+            suggestedAudacityName(
+              sample?.recording ?? "labels",
+              sample?.kind,
+              sample?.model,
+              sample?.channel,
+            ),
             "text/plain;charset=utf-8",
           );
         }
@@ -260,14 +319,12 @@ export function ResultsPage() {
         {error && <p className="results-page-notice font-mono text-xs">{error}</p>}
         {loading && <p className="results-page-notice">{t("common.loading")}</p>}
 
-        {summary &&
-        summary.source === source &&
-        orcaiReady &&
-        projectDir ? (
+        {summaryForProject && orcaiReady && projectDir ? (
           <ResultsStudio
-            data={summary}
+            data={summaryForProject}
             source={source}
             onSourceChange={setSource}
+            sourceFlags={sourceFlags}
             busy={loading}
             exportBusy={exportBusy}
             onExportCsv={(rows) => void onExportCsv(rows)}

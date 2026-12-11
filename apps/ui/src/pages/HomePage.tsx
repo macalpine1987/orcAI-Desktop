@@ -22,6 +22,8 @@ import {
 import { usePreferences } from "../preferences/PreferencesContext";
 import { isRecordingTableBlockingPredict } from "../lib/recordingTableGate";
 import { silentCatch } from "../lib/silentCatch";
+import { switchHomeProjectFolder } from "../lib/switchHomeProject";
+import { useSaveNotice } from "../ui/saveNotice";
 import { HomeProjectCard, shortHomeModelLabel } from "./home/HomeProjectCard";
 import { HomeQuickActions } from "./home/HomeQuickActions";
 import { HomeRecentJobs } from "./home/HomeRecentJobs";
@@ -30,6 +32,7 @@ type HomeLocationState = { returnTo?: string };
 
 export function HomePage() {
   const { t } = useTranslation();
+  const { notifyHeaderError } = useSaveNotice();
   const location = useLocation();
   const navigate = useNavigate();
   const workspace = useWorkspace();
@@ -336,6 +339,11 @@ export function HomePage() {
               loading={summaryBusy}
               engineReady={engineReady}
               onChangeProject={() => navigate("/projects")}
+              onSwitchProject={() => {
+                void switchHomeProjectFolder(t).then((message) => {
+                  if (message) notifyHeaderError(message);
+                });
+              }}
               wizardPlanSteps={wizardPlan?.steps ?? null}
               wizardPlanFoot={wizardPlanFoot}
             />

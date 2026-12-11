@@ -14,10 +14,20 @@ type Props = {
   onValidate: (text: string) => Promise<ParameterValidation>;
   onSave: (text: string) => Promise<void>;
   onExport: (text: string) => Promise<void>;
+  /** Training «Параметры проекта» pins the buttons under the JSON body. */
+  actionsAtEnd?: boolean;
 };
 
 /** m25 «Параметры»: <name>_orcai_parameter.json editor with live validation. */
-export function ProjectParametersTab({ data, loading, busy, onValidate, onSave, onExport }: Props) {
+export function ProjectParametersTab({
+  data,
+  loading,
+  busy,
+  onValidate,
+  onSave,
+  onExport,
+  actionsAtEnd = false,
+}: Props) {
   const { t } = useTranslation();
   const { notifyHeaderError } = useSaveNotice();
   const [text, setText] = useState(data?.text ?? "");
@@ -27,10 +37,10 @@ export function ProjectParametersTab({ data, loading, busy, onValidate, onSave, 
   const [excludedOpen, setExcludedOpen] = useState(false);
   const excludedWrapRef = useRef<HTMLDivElement>(null);
   const loadedFor = useRef<string | null>(null);
-  const dirtyRef = useRef(false);
+  /** User typed in this visit. A newer file from disk is not a local edit. */
+  const editedRef = useRef(false);
   const debounced = useDebouncedValue(text, 450);
   const dirty = data != null && text !== data.text;
-  dirtyRef.current = dirty;
 
   const { excluded, otherWarnings } = useMemo(
     () => splitParameterExcludedCalls(validation),
@@ -43,8 +53,9 @@ export function ProjectParametersTab({ data, loading, busy, onValidate, onSave, 
     const stamp = `${data.path}:${data.updated_at ?? 0}`;
     if (loadedFor.current === stamp) return;
     const sameFile = loadedFor.current?.startsWith(`${data.path}:`);
-    if (sameFile && dirtyRef.current) return;
+    if (sameFile && editedRef.current) return;
     loadedFor.current = stamp;
+    editedRef.current = false;
     setText(data.text);
     setValidation(data.validation);
     setExcludedOpen(false);
@@ -103,9 +114,52 @@ export function ProjectParametersTab({ data, loading, busy, onValidate, onSave, 
       ? t("projects.studio.params.dirty")
       : t("projects.studio.params.valid");
   const showExcludedHint = valid && excluded.length > 0;
+  const actions = (
+    <div className="ps-params-actions">
+      <button
+        type="button"
+        className="ps-btn ps-btn-primary ps-btn-sm"
+        disabled={busy || !dirty || !valid}
+        onClick={() => {
+          void onSave(text).then(
+            () => {
+              editedRef.current = false;
+            },
+            () => {
+              /* keep the local edit; the header already shows the error */
+            },
+          );
+        }}
+      >
+        {t("projects.studio.params.save")}
+      </button>
+      <button
+        type="button"
+        className="ps-btn ps-btn-sm"
+        disabled={busy || !dirty}
+        onClick={() => {
+          editedRef.current = false;
+          setText(data.text);
+          setValidation(data.validation);
+          setExcludedOpen(false);
+        }}
+      >
+        {t("projects.studio.params.cancel")}
+      </button>
+      <button
+        type="button"
+        className="ps-btn ps-btn-sm"
+        disabled={busy}
+        title={t("projects.studio.params.exportTitle")}
+        onClick={() => void onExport(text)}
+      >
+        {t("projects.studio.params.export")}
+      </button>
+    </div>
+  );
 
   return (
-    <div className="space-y-3">
+    <div className="ps-params">
       <div className="ps-params-head">
         <span className="ps-params-file" title={data.path}>
           {data.filename}
@@ -151,37 +205,7 @@ export function ProjectParametersTab({ data, loading, busy, onValidate, onSave, 
             </div>
           ) : null}
         </span>
-        <div className="ps-params-actions">
-          <button
-            type="button"
-            className="ps-btn ps-btn-primary ps-btn-sm"
-            disabled={busy || !dirty || !valid}
-            onClick={() => void onSave(text)}
-          >
-            {t("projects.studio.params.save")}
-          </button>
-          <button
-            type="button"
-            className="ps-btn ps-btn-sm"
-            disabled={busy || !dirty}
-            onClick={() => {
-              setText(data.text);
-              setValidation(data.validation);
-              setExcludedOpen(false);
-            }}
-          >
-            {t("projects.studio.params.cancel")}
-          </button>
-          <button
-            type="button"
-            className="ps-btn ps-btn-sm"
-            disabled={busy}
-            title={t("projects.studio.params.exportTitle")}
-            onClick={() => void onExport(text)}
-          >
-            {t("projects.studio.params.export")}
-          </button>
-        </div>
+        {actionsAtEnd ? null : actions}
       </div>
 
       <textarea
@@ -189,7 +213,10 @@ export function ProjectParametersTab({ data, loading, busy, onValidate, onSave, 
         value={text}
         spellCheck={false}
         aria-label={t("projects.studio.params.aria")}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          editedRef.current = true;
+          setText(e.target.value);
+        }}
       />
 
       {validation &&
@@ -209,6 +236,7 @@ export function ProjectParametersTab({ data, loading, busy, onValidate, onSave, 
           ))}
         </ul>
       ) : null}
+      {actionsAtEnd ? actions : null}
     </div>
   );
 }

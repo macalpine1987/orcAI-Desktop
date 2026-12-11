@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import type {
@@ -11,8 +14,10 @@ import { renderWithProviders } from "../../test/render";
 import { ProjectAnnotationsTab } from "./ProjectAnnotationsTab";
 import { ProjectCreateWizard } from "./ProjectCreateWizard";
 import { ProjectHeaderCard } from "./ProjectHeaderCard";
-import { ProjectReadinessPanel } from "./ProjectReadinessPanel";
+import { ProjectNextSteps, ProjectReadinessPanel } from "./ProjectReadinessPanel";
+import { ProjectCsvToggles } from "./ProjectCsvToggles";
 import { ProjectRecordingsTab } from "./ProjectRecordingsTab";
+import { ProjectStudioMetrics } from "./ProjectStudioMetrics";
 import { ProjectsActionsBar } from "./ProjectsActionsBar";
 import { ProjectTabs } from "./ProjectTabs";
 
@@ -95,8 +100,6 @@ const recordingsProps = {
   showAllColumns: false,
   autoSyncCsv: true,
   tableNeedsRefresh: false,
-  onToggleColumns: vi.fn(),
-  onToggleAutoSyncCsv: vi.fn(),
   onToggleRow: vi.fn(),
   onSelectAll: vi.fn(),
   onClearSelection: vi.fn(),
@@ -138,6 +141,10 @@ describe("ProjectCreateWizard · m32", () => {
     expect(cmds[0]).toMatch(/predict/);
     expect(cmds[1]).toMatch(/train/);
     expect(cmds[2]).toMatch(/predict.*train/);
+    expect(container.querySelectorAll(".ps-focus-tile-search").length).toBe(2);
+    expect(container.querySelectorAll(".ps-focus-tile-train").length).toBe(2);
+    expect(container.querySelectorAll(".ps-focus-plus").length).toBe(1);
+    expect(radios[2].classList.contains("is-full")).toBe(true);
 
     act(() => radios[2].click());
     expect(onFocus).toHaveBeenCalledWith("full");
@@ -194,6 +201,137 @@ describe("ProjectCreateWizard · m32", () => {
     expect(r2.container.querySelectorAll('[role="radio"]').length).toBe(0);
     r2.unmount();
   });
+
+  it("Enter continues when Next is enabled; Escape cancels like the button", () => {
+    const onNext = vi.fn();
+    const onCancel = vi.fn();
+    const ready = renderWithProviders(
+      <ProjectCreateWizard
+        focus="recognition"
+        displayName="Fjord"
+        parentDir="/Users/me"
+        phase="form"
+        busy={false}
+        sidecarOnline
+        error={null}
+        onFocus={vi.fn()}
+        onDisplayName={vi.fn()}
+        onPickParent={vi.fn()}
+        onCancel={onCancel}
+        onNext={onNext}
+      />,
+    );
+    const name = ready.container.querySelector<HTMLInputElement>("input.ps-input:not(.is-mono)")!;
+    const dir = ready.container.querySelector<HTMLInputElement>("input.ps-input.is-mono")!;
+    act(() => {
+      name.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(onNext).toHaveBeenCalledTimes(1);
+    act(() => {
+      dir.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(onNext).toHaveBeenCalledTimes(2);
+    const goal = ready.container.querySelectorAll<HTMLButtonElement>('[role="radio"]')[1]!;
+    act(() => {
+      goal.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(onNext).toHaveBeenCalledTimes(3);
+    const pick = Array.from(ready.container.querySelectorAll("button")).find((node) =>
+      node.classList.contains("ps-btn") && !node.classList.contains("ps-btn-primary"),
+    )!;
+    act(() => {
+      pick.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(onNext).toHaveBeenCalledTimes(3);
+    act(() => {
+      window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    ready.unmount();
+
+    const blocked = renderWithProviders(
+      <ProjectCreateWizard
+        focus="recognition"
+        displayName=""
+        parentDir="/Users/me"
+        phase="form"
+        busy={false}
+        sidecarOnline
+        error={null}
+        onFocus={vi.fn()}
+        onDisplayName={vi.fn()}
+        onPickParent={vi.fn()}
+        onCancel={vi.fn()}
+        onNext={onNext}
+      />,
+    );
+    const emptyName = blocked.container.querySelector<HTMLInputElement>("input.ps-input:not(.is-mono)")!;
+    act(() => {
+      emptyName.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    expect(onNext).toHaveBeenCalledTimes(3);
+    const blockedGoal = blocked.container.querySelector<HTMLButtonElement>('[role="radio"]')!;
+    act(() => {
+      blockedGoal.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    expect(onNext).toHaveBeenCalledTimes(3);
+    blocked.unmount();
+
+    const offline = renderWithProviders(
+      <ProjectCreateWizard
+        focus="recognition"
+        displayName="Fjord"
+        parentDir="/Users/me"
+        phase="form"
+        busy={false}
+        sidecarOnline={false}
+        error={null}
+        onFocus={vi.fn()}
+        onDisplayName={vi.fn()}
+        onPickParent={vi.fn()}
+        onCancel={vi.fn()}
+        onNext={onNext}
+      />,
+    );
+    const offlineName = offline.container.querySelector<HTMLInputElement>(
+      "input.ps-input:not(.is-mono)",
+    )!;
+    act(() => {
+      offlineName.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    expect(onNext).toHaveBeenCalledTimes(3);
+    offline.unmount();
+
+    const creatingCancel = vi.fn();
+    const creating = renderWithProviders(
+      <ProjectCreateWizard
+        focus="recognition"
+        displayName="Fjord"
+        parentDir="/Users/me"
+        phase="init"
+        busy
+        sidecarOnline
+        error={null}
+        onFocus={vi.fn()}
+        onDisplayName={vi.fn()}
+        onPickParent={vi.fn()}
+        onCancel={creatingCancel}
+        onNext={onNext}
+      />,
+    );
+    act(() => {
+      window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(creatingCancel).toHaveBeenCalledTimes(1);
+    expect(onNext).toHaveBeenCalledTimes(3);
+    creating.unmount();
+  });
 });
 
 describe("ProjectRecordingsTab · m33 / m34", () => {
@@ -201,12 +339,13 @@ describe("ProjectRecordingsTab · m33 / m34", () => {
     const { container, unmount } = renderWithProviders(
       <ProjectRecordingsTab {...recordingsProps} table={table([])} mode="empty" />,
     );
-    expect(container.querySelector(".ps-empty")).toBeTruthy();
+    expect(container.querySelector(".ps-drop-fill .ps-empty")).toBeTruthy();
     expect(container.querySelector(".ps-empty-title")).toBeTruthy();
     expect(container.querySelector(".ps-empty-drop-hint")).toBeTruthy();
     expect(container.querySelector(".ps-empty-icon")).toBeTruthy();
     expect(container.querySelector(".ps-empty-icon")?.textContent).toMatch(/WAV/);
     expect(container.querySelectorAll(".ps-empty-actions .ps-btn").length).toBe(1);
+    expect(container.querySelector(".ps-empty-drop-mark")).toBeTruthy();
     expect(container.querySelector(".ps-table")).toBeNull();
     unmount();
   });
@@ -241,6 +380,12 @@ describe("ProjectRecordingsTab · m33 / m34", () => {
     expect(container.querySelectorAll(".ps-tag.is-warn").length).toBeGreaterThanOrEqual(2); // resample + not in table
     expect(container.querySelectorAll(".ps-tag.is-err").length).toBe(1); // wav missing
     expect(container.querySelector(".ps-hint-bar.is-warn")).toBeTruthy(); // table stale
+    const staleKids = Array.from(
+      container.querySelector(".ps-recordings-drop")?.children ?? [],
+    );
+    expect(staleKids[0]?.classList.contains("ps-keybar-row")).toBe(true);
+    expect(staleKids[0]?.firstElementChild?.classList.contains("ps-keybar")).toBe(true);
+    expect(staleKids.findIndex((el) => el.classList.contains("ps-hint-bar"))).toBeGreaterThan(0);
     expect(container.querySelector(".ps-pill.is-done")).toBeTruthy();
 
     const channelInputs = container.querySelectorAll<HTMLInputElement>(".ps-channel-input");
@@ -255,33 +400,49 @@ describe("ProjectRecordingsTab · m33 / m34", () => {
 
     // footer: updated + rows + base channel (filename only when missing, in header metrics)
     expect(container.querySelector(".ps-footer")?.textContent).toMatch(/3 rows|default channel/i);
-    // Predict CTA lives on the page tab strip, not inside the recordings table.
-    expect(container.querySelector(".ps-btn-primary")).toBeNull();
+    expect(container.querySelectorAll(".ps-footer .ps-footer-stat").length).toBe(3);
+    // Predict CTA lives on the page tab strip. The light key in the table bar is Add WAV.
+    expect(container.textContent).not.toMatch(/Распознать|\bPredict\b/);
+    expect(container.querySelector(".ps-btn-primary")?.textContent).toMatch(/Добавить WAV|Add WAV/);
     unmount();
   });
 
   it("shows auto-sync latch and disables refresh when auto-sync is on", () => {
     const onToggleAutoSyncCsv = vi.fn();
     const onRefreshTable = vi.fn();
+    const toggles = renderWithProviders(
+      <ProjectCsvToggles
+        showAllColumns={false}
+        autoSyncCsv={false}
+        busy={false}
+        onToggleColumns={vi.fn()}
+        onToggleAutoSyncCsv={onToggleAutoSyncCsv}
+      />,
+    );
+    expect(toggles.container.textContent).toMatch(
+      /Обновлять столбцы CSV автоматически|Update CSV columns automatically/,
+    );
+    const sync = Array.from(toggles.container.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
+      /Обновлять столбцы CSV автоматически|Update CSV columns automatically/i.test(b.textContent ?? ""),
+    );
+    act(() => {
+      sync?.click();
+    });
+    expect(onToggleAutoSyncCsv).toHaveBeenCalledWith(true);
+    toggles.unmount();
+
     const { container, unmount } = renderWithProviders(
       <ProjectRecordingsTab
         {...recordingsProps}
         table={table([row({ in_table: false })])}
         autoSyncCsv={false}
         tableNeedsRefresh
-        onToggleAutoSyncCsv={onToggleAutoSyncCsv}
         onRefreshTable={onRefreshTable}
       />,
     );
-    expect(container.textContent).toMatch(
+    expect(container.textContent).not.toMatch(
       /Обновлять столбцы CSV автоматически|Update CSV columns automatically/,
     );
-    const latches = container.querySelectorAll<HTMLButtonElement>("button.ps-latch");
-    expect(latches.length).toBeGreaterThanOrEqual(2);
-    act(() => {
-      latches[1].click();
-    });
-    expect(onToggleAutoSyncCsv).toHaveBeenCalledWith(true);
 
     const manual = renderWithProviders(
       <ProjectRecordingsTab
@@ -305,6 +466,7 @@ describe("ProjectRecordingsTab · m33 / m34", () => {
         table={table([row()])}
         autoSyncCsv
         tableNeedsRefresh
+        guidedAction="sync_table"
         onRefreshTable={onRefreshTable}
       />,
     );
@@ -314,7 +476,183 @@ describe("ProjectRecordingsTab · m33 / m34", () => {
     expect(refreshAuto?.disabled).toBe(true);
     expect(refreshAuto?.classList.contains("ps-btn-attention")).toBe(false);
     auto.unmount();
+
+    const locked = renderWithProviders(
+      <ProjectRecordingsTab
+        {...recordingsProps}
+        table={table([row()])}
+        autoSyncCsv={false}
+        tableNeedsRefresh
+        busy
+        onRefreshTable={onRefreshTable}
+      />,
+    );
+    const refreshLocked = Array.from(
+      locked.container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((b) => /Обновить таблицу|Refresh table/i.test(b.textContent ?? ""));
+    expect(refreshLocked?.disabled).toBe(true);
+    expect(refreshLocked?.classList.contains("ps-btn-attention")).toBe(false);
+    locked.unmount();
+
+    const css = readFileSync(new URL("../../styles/projects-studio.css", import.meta.url), "utf8");
+    expect(css).toMatch(
+      /\.ps-keybar \.ps-keybar-refresh:disabled\s*\{[^}]*opacity:\s*0\.45/s,
+    );
     unmount();
+  });
+
+  it("places the csv capsule between the section tabs and the trailing action", () => {
+    const { container, unmount } = renderWithProviders(
+      <ProjectTabs
+        active="recordings"
+        counts={{}}
+        onChange={vi.fn()}
+        tools={
+          <ProjectCsvToggles
+            showAllColumns
+            autoSyncCsv={false}
+            busy={false}
+            onToggleColumns={vi.fn()}
+            onToggleAutoSyncCsv={vi.fn()}
+          />
+        }
+        trailing={<button type="button">Распознать</button>}
+      />,
+    );
+    const row = container.querySelector(".ps-tabs-row");
+    const kids = Array.from(row?.children ?? []);
+    expect(kids[0]?.classList.contains("ps-tabs")).toBe(true);
+    expect(kids[0]?.querySelector('[role="tablist"]')).toBeTruthy();
+    expect(kids[1]?.classList.contains("ps-csv-toggles")).toBe(true);
+    expect(kids[2]?.classList.contains("ps-tabs-trailing")).toBe(true);
+    const columns = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
+      /Показать все столбцы CSV|Show all CSV columns/i.test(b.textContent ?? ""),
+    );
+    expect(columns?.classList.contains("predict-tab")).toBe(true);
+    expect(columns?.classList.contains("is-on")).toBe(true);
+    expect(columns?.getAttribute("aria-pressed")).toBe("true");
+    const sync = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
+      /Обновлять столбцы CSV автоматически|Update CSV columns automatically/i.test(b.textContent ?? ""),
+    );
+    expect(sync?.classList.contains("is-on")).toBe(false);
+    expect(sync?.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector('[role="tablist"] .ps-csv-toggles')).toBeNull();
+    const css = readFileSync(new URL("../../styles/projects-studio.css", import.meta.url), "utf8");
+    expect(css).toMatch(
+      /\.ps-tabs-row\s*\{[^}]*grid-template-columns:\s*auto minmax\(max-content, 1fr\) auto/s,
+    );
+    expect(css).toMatch(/\.ps-tabs-row > \.ps-csv-toggles\s*\{[^}]*justify-self:\s*center/s);
+    expect(css).toMatch(
+      /\.ps-tabs-row > \.ps-csv-toggles\.is-end\s*\{[^}]*justify-self:\s*end/s,
+    );
+    expect(css).toMatch(/\.ps-tabs-trailing\s*\{[^}]*grid-column:\s*3/s);
+    const shifted = renderWithProviders(
+      <ProjectCsvToggles
+        showAllColumns={false}
+        autoSyncCsv={false}
+        busy={false}
+        alignEnd
+        onToggleColumns={vi.fn()}
+        onToggleAutoSyncCsv={vi.fn()}
+      />,
+    );
+    expect(shifted.container.querySelector(".ps-csv-toggles")?.classList.contains("is-end")).toBe(
+      true,
+    );
+    shifted.unmount();
+    unmount();
+  });
+
+  it("orders recording keys and keeps the counter on the button line", () => {
+    const chosen = renderWithProviders(
+      <ProjectRecordingsTab
+        {...recordingsProps}
+        table={table([row(), row({ recording: "02.wav" })])}
+        selected={new Set(["01.wav"])}
+      />,
+    );
+    const bar = chosen.container.querySelector(".ps-keybar");
+    const buttons = Array.from(bar?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+    expect(buttons.map((b) => b.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      expect.stringMatching(/Добавить WAV|Add WAV/),
+      expect.stringMatching(/^Удалить WAV$|^Delete WAV$/),
+      expect.stringMatching(/Обновить таблицу|Refresh table/),
+    ]);
+    expect(buttons[0]?.classList.contains("ps-btn-primary")).toBe(true);
+    expect(buttons[1]?.classList.contains("ps-btn-danger")).toBe(true);
+    expect(buttons[1]?.querySelector(".ps-icon-cross")).toBeTruthy();
+    expect(buttons[1]?.disabled).toBe(false);
+    expect(buttons[2]?.classList.contains("ps-keybar-refresh")).toBe(true);
+    expect(chosen.container.querySelector(".ps-table-recordings")).toBeTruthy();
+    expect(chosen.container.querySelector(".ps-table-wrap.is-fill")).toBeTruthy();
+    expect(chosen.container.querySelector(".ps-table-wrap")?.className).not.toContain("max-h-");
+    const selectAll = chosen.container.querySelector(
+      "thead .ps-col-select input[type=checkbox]",
+    ) as HTMLInputElement | null;
+    expect(selectAll).toBeTruthy();
+    expect(selectAll?.indeterminate).toBe(true);
+    recordingsProps.onSelectAll.mockClear();
+    act(() => selectAll?.click());
+    expect(recordingsProps.onSelectAll).toHaveBeenCalled();
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../styles/projects-studio.css"),
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.ps-table th\.ps-col-select,\s*\.ps-table td\.ps-col-select\s*\{[^}]*box-shadow:\s*inset -1px 0 0 var\(--m16-table-rim-outer, #2a2c2f\)/s,
+    );
+    expect(css).not.toMatch(/\.ps-table:has\(th\.ps-col-select\)/);
+    expect(css).not.toMatch(/\.ps-table-recordings[^{]*position:\s*sticky/);
+    expect(css).not.toMatch(/\.ps-table th\s*\{[^}]*inset 0 -1px 0/s);
+    expect(css).toMatch(
+      /\.ps-table tbody tr\s*\{[^}]*background:\s*var\(--m16-table-row-a, #101112\)/s,
+    );
+    expect(css).toMatch(
+      /\.ps-table tbody tr:nth-child\(even\)\s*\{[^}]*background:\s*var\(--m16-table-row-b, #0f1011\)/s,
+    );
+    expect(css).toMatch(
+      /\.ps-footer-stat\s*\{[^}]*color:\s*var\(--lcd-accent, #7dffa3\)/s,
+    );
+    expect(css).toMatch(/\.ps-table-wrap\.is-fill\s*\{[^}]*flex:\s*1 1 auto/s);
+    expect(css).toMatch(
+      /\.ps-project-tabpanel > \.ps-recordings-drop\s*\{[^}]*flex:\s*1 1 auto/s,
+    );
+    expect(css).toMatch(/\.ps-keybar\s*\{[^}]*width:\s*fit-content/s);
+    expect(css).toMatch(/\.ps-keybar\s*\{[^}]*max-width:\s*100%/s);
+    expect(css).not.toMatch(/\.ps-keybar\s*\{[^}]*(?<!-)width:\s*100%/s);
+    expect(css).toMatch(/\.ps-keybar\s*\{[^}]*border-radius:\s*999px/s);
+    expect(css).toMatch(/\.ps-keybar\s*\{[^}]*flex-wrap:\s*nowrap/s);
+    expect(css).toMatch(/\.ps-keybar-slot\s*\{[^}]*display:\s*grid/s);
+    expect(css).toMatch(/\.ps-keybar-match\s*\{[^}]*visibility:\s*hidden/s);
+    expect(css).toMatch(
+      /\.ps-keybar\s*\{[^}]*height:\s*calc\(var\(--ctrl-h, 2rem\) \+ 0\.5rem \+ 2px\)/s,
+    );
+    expect(chosen.container.querySelector(".ps-keybar-row")?.firstElementChild).toBe(bar);
+    expect(css).toMatch(/\.ps-keybar \.ps-btn\s*\{[^}]*border-radius:\s*999px/s);
+    expect(css).not.toMatch(
+      /\.ps-keybar \.ps-keybar-refresh[^{]*\{[^}]*margin-left:\s*auto/,
+    );
+    expect(css).toMatch(/\.ps-keybar-count\s*\{[^}]*border-radius:\s*999px/s);
+    const count = bar?.querySelector(".ps-keybar-count");
+    expect(count?.querySelector(".ps-keybar-count-n")?.textContent).toBe("1");
+    expect(count?.querySelector(".ps-keybar-count-of")?.textContent).toBe("/ 2");
+    expect(count?.getAttribute("aria-label")).toMatch(/Выбрано 1 из 2|Selected 1 of 2/);
+    chosen.unmount();
+
+    const none = renderWithProviders(
+      <ProjectRecordingsTab
+        {...recordingsProps}
+        table={table([row()])}
+        selected={new Set()}
+      />,
+    );
+    const del = Array.from(none.container.querySelectorAll<HTMLButtonElement>(".ps-keybar button")).find(
+      (b) => /Удалить WAV|Delete WAV/.test(b.textContent ?? ""),
+    );
+    expect(del?.disabled).toBe(true);
+    expect(del?.classList.contains("ps-btn-danger")).toBe(false);
+    expect(del?.querySelector(".ps-icon-cross")).toBeTruthy();
+    none.unmount();
   });
 
   it("m35 lab/field recordings share table chrome (no mode-specific hint bars)", () => {
@@ -326,7 +664,7 @@ describe("ProjectRecordingsTab · m33 / m34", () => {
     );
     expect(lab.container.querySelector('[data-hint="field"]')).toBeNull();
     expect(lab.container.querySelector('[data-hint="predict-seed"]')).toBeNull();
-    expect(lab.container.querySelector(".ps-toolbar")).toBeTruthy();
+    expect(lab.container.querySelector(".ps-keybar")).toBeTruthy();
     lab.unmount();
 
     const field = renderWithProviders(
@@ -334,7 +672,7 @@ describe("ProjectRecordingsTab · m33 / m34", () => {
     );
     expect(field.container.querySelector('[data-hint="field"]')).toBeNull();
     expect(field.container.querySelector('[data-hint="predict-seed"]')).toBeNull();
-    expect(field.container.querySelector(".ps-toolbar")).toBeTruthy();
+    expect(field.container.querySelector(".ps-keybar")).toBeTruthy();
     field.unmount();
   });
 });
@@ -362,9 +700,6 @@ describe("ProjectReadinessPanel · m36", () => {
         focus="full"
         loading={false}
         online
-        showNextSteps={false}
-        onToggleNextSteps={vi.fn()}
-        onNextStep={vi.fn()}
       />,
     );
     const cards = container.querySelectorAll(".ps-readiness-card");
@@ -378,13 +713,9 @@ describe("ProjectReadinessPanel · m36", () => {
   it("next steps toggle lists actions with CLI commands; partial predict hides the full-cycle line", () => {
     const onNextStep = vi.fn();
     const { container, unmount } = renderWithProviders(
-      <ProjectReadinessPanel
+      <ProjectNextSteps
         summary={summary()}
         focus="full"
-        loading={false}
-        online
-        showNextSteps
-        onToggleNextSteps={vi.fn()}
         onNextStep={onNextStep}
       />,
     );
@@ -411,13 +742,9 @@ describe("ProjectReadinessPanel · m36", () => {
       },
     });
     const { container, unmount } = renderWithProviders(
-      <ProjectReadinessPanel
+      <ProjectNextSteps
         summary={done}
         focus="full"
-        loading={false}
-        online
-        showNextSteps
-        onToggleNextSteps={vi.fn()}
         onNextStep={vi.fn()}
       />,
     );
@@ -434,9 +761,6 @@ describe("ProjectReadinessPanel · m36", () => {
         focus="full"
         loading={false}
         online={false}
-        showNextSteps={false}
-        onToggleNextSteps={vi.fn()}
-        onNextStep={vi.fn()}
       />,
     );
     expect(container.querySelectorAll(".ps-readiness-card").length).toBe(0);
@@ -467,9 +791,6 @@ describe("ProjectReadinessPanel · m36", () => {
         focus="recognition"
         loading={false}
         online
-        showNextSteps={false}
-        onToggleNextSteps={vi.fn()}
-        onNextStep={vi.fn()}
       />,
     );
     expect(container.querySelectorAll(".ps-readiness-card.is-inactive").length).toBe(3);
@@ -488,15 +809,15 @@ describe("ProjectReadinessPanel · m36", () => {
       },
     });
     const { container, unmount } = renderWithProviders(
-      <ProjectReadinessPanel
-        summary={s}
-        focus="full"
-        loading={false}
-        online
-        showNextSteps
-        onToggleNextSteps={vi.fn()}
-        onNextStep={vi.fn()}
-      />,
+      <>
+        <ProjectReadinessPanel
+          summary={s}
+          focus="full"
+          loading={false}
+          online
+        />
+        <ProjectNextSteps summary={s} focus="full" onNextStep={vi.fn()} />
+      </>,
     );
     const annotations = container.querySelectorAll(".ps-readiness-card")[1];
     expect(annotations?.textContent).toMatch(/5 из 12|5 of 12/);
@@ -519,9 +840,6 @@ describe("ProjectReadinessPanel · m36", () => {
         focus="training"
         loading={false}
         online
-        showNextSteps={false}
-        onToggleNextSteps={vi.fn()}
-        onNextStep={vi.fn()}
       />,
     );
     const annotations = container.querySelectorAll(".ps-readiness-card")[1];
@@ -546,9 +864,6 @@ describe("ProjectReadinessPanel · m36", () => {
         focus="training"
         loading={false}
         online
-        showNextSteps={false}
-        onToggleNextSteps={vi.fn()}
-        onNextStep={vi.fn()}
       />,
     );
     expect(container.querySelectorAll(".ps-readiness-card.is-inactive").length).toBe(1);
@@ -572,11 +887,50 @@ describe("ProjectTabs · m02", () => {
     expect(tabs[0].getAttribute("aria-selected")).toBe("true");
     expect(tabs[0].classList.contains("predict-tab")).toBe(true);
     expect(container.querySelector(".predict-tabs-m03")).toBeTruthy();
-    expect(container.textContent).toContain("12");
-    expect(container.textContent).toContain("9");
+    expect(tabs[0].querySelector(".predict-tab-badge")).toBeNull();
+    expect(tabs[1].querySelector(".predict-tab-badge")).toBeNull();
+    expect(tabs[2].querySelector(".predict-tab-badge")).toBeNull();
+    expect(tabs[3].querySelector(".predict-tab-badge")?.textContent).toBe("…");
     act(() => tabs[3].click());
     expect(onChange).toHaveBeenCalledWith("parameters");
     expect(container.querySelectorAll('button:not([role="tab"])').length).toBe(0);
+    unmount();
+  });
+
+  it("places the steps icon after Parameters inside the section capsule", () => {
+    const { container, unmount } = renderWithProviders(
+      <ProjectTabs
+        active="recordings"
+        counts={{}}
+        onChange={vi.fn()}
+        capsuleEnd={
+          <button type="button" className="ps-tabs-steps" aria-label="Показать шаги">
+            steps
+          </button>
+        }
+      />,
+    );
+    const capsule = container.querySelector(".ps-tabs.predict-tabs-m03");
+    const tabs = Array.from(capsule?.querySelectorAll('[role="tab"]') ?? []);
+    const icon = capsule?.querySelector(".ps-tabs-steps");
+    expect(tabs.at(-1)?.id).toBe("projects-tab-parameters");
+    expect(icon).toBeTruthy();
+    expect(tabs.at(-1)?.compareDocumentPosition(icon as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector(".ps-tabs-row > .ps-tabs-steps")).toBeNull();
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../styles/projects-studio.css"),
+      "utf8",
+    );
+    expect(css).toMatch(
+      /\.ps-tabs\.predict-tabs-m03 \.ps-tabs-steps\s*\{[^}]*color:\s*#ffe566/s,
+    );
+    expect(css).toMatch(
+      /\.ps-tabs-steps\.is-on[^{]*\{[^}]*color:\s*#7dffa3/s,
+    );
+    expect(css).toMatch(
+      /\.ps-tabs-steps\.is-on[^{]*\{[^}]*background:\s*transparent/s,
+    );
+    expect(css).not.toMatch(/\.ps-tabs-steps\.is-on[^{]*\{[^}]*#2a2c2f/s);
     unmount();
   });
 
@@ -633,9 +987,164 @@ const projectRecord = (over: Partial<ProjectRecord> = {}): ProjectRecord => ({
   ...over,
 });
 
+describe("ProjectStudioMetrics beside the keybar", () => {
+  const metricTable = table([
+    row({ duration_sec: 1440 }),
+    row({ recording: "02.wav", duration_sec: 1440 }),
+  ]);
+
+  it("places recordings, annotations, artifacts and classes outside the capsule", () => {
+    const { container, unmount } = renderWithProviders(
+      <ProjectRecordingsTab
+        {...recordingsProps}
+        table={metricTable}
+        metrics={
+          <ProjectStudioMetrics
+            wavCountFallback={0}
+            summary={summary()}
+            table={metricTable}
+            focus="full"
+            artifactCount={0}
+          />
+        }
+      />,
+    );
+    const bar = container.querySelector(".ps-keybar");
+    const metrics = container.querySelector(".ps-keybar-metrics");
+    expect(bar?.nextElementSibling).toBe(metrics);
+    expect(bar?.contains(metrics)).toBe(false);
+    expect(metrics?.textContent).toMatch(/Записи|Recordings/);
+    expect(metrics?.textContent).toMatch(/2 WAV · 48/);
+    expect(metrics?.textContent).toMatch(/Аннотации|Annotations/);
+    expect(metrics?.textContent).toMatch(/9 из 12|9 of 12/);
+    expect(metrics?.textContent).toMatch(/Артефакты|Artifacts/);
+    expect(metrics?.querySelector(".ps-metric-value")?.textContent).toBeTruthy();
+    const artifact = Array.from(metrics?.querySelectorAll(".ps-keybar-metric") ?? []).find((el) =>
+      /Артефакты|Artifacts/.test(el.textContent ?? ""),
+    );
+    expect(artifact?.querySelector(".ps-metric-value")?.textContent).toBe("0");
+    expect(metrics?.textContent).toMatch(/Классы|Classes/);
+    const classes = Array.from(metrics?.querySelectorAll(".ps-keybar-metric") ?? []).find((el) =>
+      /Классы|Classes/.test(el.textContent ?? ""),
+    );
+    expect(classes?.querySelector(".ps-metric-value")?.textContent).toBe("1");
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../styles/projects-studio.css"),
+      "utf8",
+    );
+    expect(css).toMatch(/\.ps-keybar-metrics\s*\{[^}]*border-radius:\s*999px/s);
+    expect(css).toMatch(/\.ps-keybar-row\s*\{[^}]*flex-wrap:\s*nowrap/s);
+    expect(css).toMatch(/\.ps-keybar-row\s*\{[^}]*flex:\s*0 0 auto/s);
+    expect(css).not.toMatch(/\.ps-keybar-row\s*\{[^}]*flex-wrap:\s*wrap/s);
+    expect(css).not.toMatch(/\.ps-keybar-metrics \.ps-metric-label\s*\{[^}]*font-size:\s*0\.62rem/s);
+    expect(css).toMatch(/\.ps-tabs\.predict-tabs-m03 \.predict-tab\s*\{[^}]*font-size:\s*0\.8125rem/s);
+    expect(css).toMatch(/\.ps-keybar-metrics\s*\{[^}]*flex:\s*1 1 auto/s);
+    expect(css).toMatch(/\.ps-keybar-metrics\s*\{[^}]*flex-wrap:\s*nowrap/s);
+    expect(css).toMatch(/\.ps-keybar-metrics\s*\{[^}]*min-width:\s*0/s);
+    expect(css).toMatch(/\.ps-keybar-metrics\s*\{[^}]*overflow:\s*hidden/s);
+    expect(css).not.toMatch(/\.ps-keybar-metrics\s*\{[^}]*overflow-x:\s*auto/s);
+    expect(css).not.toMatch(/\.ps-keybar-metrics\s*\{[^}]*width:\s*fit-content/s);
+    expect(css).not.toMatch(/\.ps-keybar-metrics\s*\{[^}]*min-width:\s*max-content/s);
+    expect(css).toMatch(/\.ps-keybar-metric\s*\{[^}]*flex-direction:\s*column/s);
+    expect(css).toMatch(/\.ps-keybar-metric\s*\{[^}]*flex:\s*1 1 auto/s);
+    unmount();
+  });
+
+  it("hides annotation and artifact facts for recognition focus", () => {
+    const { container, unmount } = renderWithProviders(
+      <ProjectStudioMetrics
+        wavCountFallback={2}
+        summary={summary({ focus: "recognition" })}
+        table={metricTable}
+        focus="recognition"
+        artifactCount={0}
+      />,
+    );
+    const metrics = container.querySelector(".ps-keybar-metrics");
+    expect(metrics?.textContent).not.toMatch(/Аннотации|Annotations/);
+    expect(metrics?.textContent).not.toMatch(/Артефакты|Artifacts/);
+    expect(metrics?.textContent).toMatch(/Записи|Recordings/);
+    expect(metrics?.textContent).toMatch(/Классы|Classes/);
+    unmount();
+  });
+
+  it("keeps annotation facts on the section-tab line and actions on the keybar line", () => {
+    const metrics = (
+      <ProjectStudioMetrics
+        wavCountFallback={0}
+        summary={summary()}
+        table={metricTable}
+        focus="full"
+        artifactCount={0}
+      />
+    );
+    const annotations = renderWithProviders(
+      <ProjectAnnotationsTab
+        data={{
+          project_id: "p1",
+          classes: ["WH"],
+          classes_source: "annotations",
+          has_mask_columns: false,
+          rows: [
+            {
+              recording: "01.wav",
+              annotation_path: "/p/annotations/01.txt",
+              counts: { WH: 1 },
+              total_labels: 1,
+            },
+          ],
+          unlisted_labels: [],
+          annotated_count: 1,
+          total_count: 1,
+          unpaired: [],
+          annotations_dir: "/p/annotations",
+        }}
+        loading={false}
+        mode="full"
+        busy={false}
+        canModify
+        onAddAnnotations={vi.fn()}
+        onImportPaths={vi.fn()}
+        onDeleteAnnotations={vi.fn()}
+        actions={<button type="button">Мастер обучения</button>}
+      />,
+    );
+    expect(annotations.container.querySelector(".ps-keybar-metrics")).toBeNull();
+    const actionRow = annotations.container.querySelector(".ps-annotations-actions");
+    expect(actionRow?.querySelector(".ps-keybar")?.textContent).toMatch(
+      /Добавить аннотации|Add annotations/,
+    );
+    expect(actionRow?.querySelector(".ps-annotations-actions-side")?.textContent).toMatch(
+      /Мастер обучения/,
+    );
+    annotations.unmount();
+
+    const onTabs = renderWithProviders(
+      <ProjectTabs
+        active="artifacts"
+        counts={{}}
+        onChange={vi.fn()}
+        trailing={metrics}
+      />,
+    );
+    const tabsRow = onTabs.container.querySelector(".ps-tabs-row");
+    expect(tabsRow?.querySelector('[role="tablist"]')).toBeTruthy();
+    expect(tabsRow?.querySelector(".ps-tabs-trailing > .ps-keybar-metrics")).toBe(
+      tabsRow?.querySelector(".ps-keybar-metrics"),
+    );
+    expect(onTabs.container.querySelector(".ps-keybar-match")).toBeNull();
+    const css = readFileSync(new URL("../../styles/projects-studio.css", import.meta.url), "utf8");
+    expect(css).toMatch(
+      /\.ps-tabs-trailing:has\(> \.ps-keybar-metrics\)\s*\{[^}]*grid-column:\s*2 \/ -1/s,
+    );
+    expect(css).toMatch(/\.ps-project-tabpanel\.is-annotations\s*\{[^}]*margin-top:\s*-0\.14rem/s);
+    expect(css).toMatch(/\.ps-annotations-actions-side\s*\{[^}]*margin-left:\s*auto/s);
+    onTabs.unmount();
+  });
+});
+
 describe("ProjectHeaderCard · m02 metrics / focus", () => {
   const headerProps = {
-    table: table([row()]),
     isActive: true,
     busy: false,
     engineReady: true,
@@ -644,33 +1153,22 @@ describe("ProjectHeaderCard · m02 metrics / focus", () => {
     onInit: vi.fn(),
   };
 
-  it("hides annotations metric when focus is recognition", () => {
-    const { container, unmount } = renderWithProviders(
-      <ProjectHeaderCard
-        {...headerProps}
-        project={projectRecord({ focus: "recognition" })}
-        summary={summary({ focus: "recognition" })}
-        focus="recognition"
-      />,
-    );
-    expect(container.querySelector(".ps-header-name")?.textContent).toBe("Isafjordur-2026");
-    expect(container.textContent).toMatch(/Записи|Recordings/);
-    expect(container.textContent).toMatch(/Классы|Classes/);
-    expect(container.textContent).not.toMatch(/Аннотации|Annotations/);
-    unmount();
-  });
-
-  it("shows annotations metric for full and training focus", () => {
-    for (const focus of ["full", "training"] as const) {
+  it("does not repeat project facts under the focus capsule", () => {
+    for (const focus of ["recognition", "full", "training"] as const) {
       const { container, unmount } = renderWithProviders(
         <ProjectHeaderCard
           {...headerProps}
           project={projectRecord({ focus })}
-          summary={summary({ focus })}
           focus={focus}
         />,
       );
-      expect(container.textContent).toMatch(/Аннотации|Annotations/);
+      expect(container.querySelector(".ps-header-name")?.textContent).toBe("Isafjordur-2026");
+      expect(container.querySelector(".ps-focus-radios")).toBeTruthy();
+      expect(container.querySelector(".ps-header-metrics")).toBeNull();
+      expect(container.textContent).not.toMatch(/Записи|Recordings/);
+      expect(container.textContent).not.toMatch(/Аннотации|Annotations/);
+      expect(container.textContent).not.toMatch(/Артефакты|Artifacts/);
+      expect(container.textContent).not.toMatch(/Классы|Classes/);
       unmount();
     }
   });
@@ -681,7 +1179,6 @@ describe("ProjectHeaderCard · m02 metrics / focus", () => {
       <ProjectHeaderCard
         {...headerProps}
         project={projectRecord()}
-        summary={summary()}
         focus="full"
         onChangeFocus={onChangeFocus}
       />,
@@ -700,7 +1197,6 @@ describe("ProjectHeaderCard · m02 metrics / focus", () => {
       <ProjectHeaderCard
         {...headerProps}
         project={projectRecord()}
-        summary={summary()}
         focus="full"
         busy
         onChangeFocus={onChangeFocus}
@@ -740,12 +1236,175 @@ describe("ProjectAnnotationsTab · empty m23", () => {
         onAddAnnotations={vi.fn()}
         onImportPaths={vi.fn()}
         onDeleteAnnotations={vi.fn()}
-        onOpenAnnotationsFolder={vi.fn()}
       />,
     );
-    expect(container.querySelector(".ps-empty")).toBeTruthy();
+    expect(container.querySelector(".ps-drop-fill .ps-empty")).toBeTruthy();
     expect(container.querySelector(".ps-empty-icon")?.textContent).toMatch(/TXT/);
     expect(container.querySelectorAll(".ps-empty-actions .ps-btn").length).toBe(1);
+    expect(container.querySelector(".ps-empty-drop-mark")).toBeTruthy();
+    const css = readFileSync(new URL("../../styles/projects-studio.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.ps-empty-drop-mark\s*\{[^}]*background:\s*#d4b04a/s);
+    expect(css).toMatch(/\.ps-empty-drop-mark\s*\{[^}]*right:\s*1\.15rem/s);
+    expect(css).toMatch(/\.ps-empty-drop-mark\s*\{[^}]*bottom:\s*1rem/s);
+    expect(css).toMatch(/\.ps-empty-actions \.ps-btn\s*\{[^}]*border-radius:\s*999px/s);
+    unmount();
+  });
+
+  it("header checkbox selects every annotation file and the toolbar has no select-all button", () => {
+    const data: ProjectAnnotations = {
+      project_id: "p1",
+      classes: ["WH"],
+      classes_source: "annotations",
+      has_mask_columns: false,
+      rows: [
+        {
+          recording: "01.wav",
+          annotation_path: "/p/annotations/01.txt",
+          counts: { WH: 1 },
+          total_labels: 1,
+        },
+        {
+          recording: "02.wav",
+          annotation_path: "/p/annotations/02.txt",
+          counts: { WH: null },
+          total_labels: 0,
+        },
+      ],
+      unlisted_labels: [],
+      annotated_count: 2,
+      total_count: 2,
+      unpaired: [],
+      annotations_dir: "/p/annotations",
+    };
+    const { container, unmount } = renderWithProviders(
+      <ProjectAnnotationsTab
+        data={data}
+        loading={false}
+        mode="full"
+        busy={false}
+        canModify
+        onAddAnnotations={vi.fn()}
+        onImportPaths={vi.fn()}
+        onDeleteAnnotations={vi.fn()}
+      />,
+    );
+    expect(container.textContent).not.toMatch(/Выбрать все|Select all/);
+    const bar = container.querySelector(".ps-keybar");
+    const labels = Array.from(bar?.querySelectorAll("button") ?? []).map((b) =>
+      b.textContent?.replace(/\s+/g, " ").trim(),
+    );
+    expect(labels).toEqual([
+      expect.stringMatching(/Добавить аннотации|Add annotations/),
+      expect.stringMatching(/^Удалить аннотации$|^Delete annotations$/),
+    ]);
+    expect(bar?.textContent).not.toMatch(
+      /Открыть папку с аннотациями|Open annotations folder/,
+    );
+    expect(bar?.querySelector(".ps-btn-primary svg")).toBeTruthy();
+    const del = Array.from(bar?.querySelectorAll("button") ?? []).find((b) =>
+      /^Удалить аннотации$|^Delete annotations$/.test(b.textContent?.replace(/\s+/g, " ").trim() ?? ""),
+    );
+    expect(del?.classList.contains("ps-btn-danger")).toBe(false);
+    expect(del?.querySelector(".ps-icon-cross")).toBeTruthy();
+    expect(container.querySelector(".ps-table-annotations")).toBeTruthy();
+    expect(container.querySelector(".ps-keybar-row")?.firstElementChild).toBe(bar);
+    const css = readFileSync(new URL("../../styles/projects-studio.css", import.meta.url), "utf8");
+    expect(css).toMatch(
+      /\.ps-table-annotations th:nth-child\(2\),\s*\.ps-table-annotations td:nth-child\(2\)\s*\{[^}]*position:\s*sticky[^}]*left:\s*2rem/s,
+    );
+    const afterBar = Array.from(
+      container.querySelector(".ps-recordings-drop")?.children ?? [],
+    );
+    expect(afterBar[1]?.classList.contains("ps-toolbar")).toBe(true);
+    expect(afterBar[1]?.textContent).toMatch(/С метками|Labeled/);
+    expect(afterBar[1]?.textContent).not.toMatch(/маск|mask|create-label-arrays/);
+    expect(container.querySelector("tbody td.is-mono[title]")?.getAttribute("title")).toMatch(
+      /Нет значения|No value/,
+    );
+    expect(afterBar[1]?.querySelector(".ps-hint-bar")).toBeNull();
+    expect(bar?.querySelector(".ps-keybar-count-n")?.textContent).toBe("0");
+    expect(bar?.querySelector(".ps-keybar-count-of")?.textContent).toBe("/ 2");
+    const header = container.querySelector(
+      "thead .ps-col-select input[type=checkbox]",
+    ) as HTMLInputElement;
+    act(() => header.click());
+    const boxes = Array.from(
+      container.querySelectorAll<HTMLInputElement>("tbody input[type=checkbox]"),
+    );
+    expect(boxes.every((box) => box.checked)).toBe(true);
+    expect(del?.classList.contains("ps-btn-danger")).toBe(true);
+    act(() => header.click());
+    expect(boxes.every((box) => !box.checked)).toBe(true);
+    unmount();
+  });
+
+  it("puts an annotation without a WAV in the same table and tags it", () => {
+    const data: ProjectAnnotations = {
+      project_id: "p1",
+      classes: ["WH"],
+      classes_source: "annotations",
+      has_mask_columns: false,
+      rows: [
+        {
+          recording: "01.wav",
+          annotation_path: "/p/annotations/01.txt",
+          counts: { WH: 2 },
+          total_labels: 2,
+        },
+      ],
+      unlisted_labels: [],
+      annotated_count: 1,
+      total_count: 1,
+      unpaired: [
+        {
+          name: "orphan.txt",
+          path: "/p/annotations/orphan.txt",
+          stem: "orphan",
+          size_bytes: 12,
+        },
+      ],
+      annotations_dir: "/p/annotations",
+    };
+    const onDelete = vi.fn();
+    const { container, unmount } = renderWithProviders(
+      <ProjectAnnotationsTab
+        data={data}
+        loading={false}
+        mode="full"
+        busy={false}
+        canModify
+        onAddAnnotations={vi.fn()}
+        onImportPaths={vi.fn()}
+        onDeleteAnnotations={onDelete}
+      />,
+    );
+    expect(container.querySelectorAll(".ps-table")).toHaveLength(1);
+    expect(container.querySelector(".ps-hint-bar")).toBeNull();
+    const rows = Array.from(container.querySelectorAll("tbody tr"));
+    expect(rows).toHaveLength(2);
+    const orphan = rows[1];
+    expect(orphan?.textContent).toMatch(/orphan\.txt/);
+    expect(orphan?.querySelector(".ps-tag.is-warn")?.textContent).toMatch(/^Нет WAV$|^No WAV$/);
+    expect(orphan?.querySelector(".ps-tag.is-warn")?.getAttribute("title")).toMatch(
+      /например clip\.wav ↔ clip\.txt|for example clip\.wav ↔ clip\.txt/,
+    );
+    expect(orphan?.textContent).toMatch(/–/);
+    expect(orphan?.querySelector("button")).toBeNull();
+    const header = container.querySelector(
+      "thead .ps-col-select input[type=checkbox]",
+    ) as HTMLInputElement;
+    act(() => header.click());
+    const boxes = Array.from(
+      container.querySelectorAll<HTMLInputElement>("tbody input[type=checkbox]"),
+    );
+    expect(boxes.every((box) => box.checked)).toBe(true);
+    const del = Array.from(container.querySelectorAll("button")).find((b) =>
+      /^Удалить аннотации$|^Delete annotations$/.test(
+        b.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      ),
+    );
+    act(() => del?.click());
+    expect(onDelete).toHaveBeenCalledWith(["01.txt", "orphan.txt"]);
     unmount();
   });
 });
@@ -758,6 +1417,7 @@ describe("ProjectsActionsBar · busy gating", () => {
         busy
         onCreate={vi.fn()}
         onOpenFolder={vi.fn()}
+        onSwitchProject={vi.fn()}
         onOpenProjectList={vi.fn()}
       />,
     );
@@ -767,9 +1427,20 @@ describe("ProjectsActionsBar · busy gating", () => {
       /Открыть папку проекта|Open project folder/i.test(b.textContent ?? ""),
     );
     const list = buttons.find((b) => /Список|Project list/i.test(b.textContent ?? ""));
+    const change = buttons.find((b) => /Сменить проект|Change project/i.test(b.textContent ?? ""));
     expect(create?.disabled).toBe(true);
     expect(list?.disabled).toBe(true);
     expect(openFolder?.disabled).toBe(true);
+    expect(change?.disabled).toBe(true);
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../styles/projects-studio.css"),
+      "utf8",
+    );
+    expect(css).toMatch(/\.ps-actions \.ps-btn\s*\{[^}]*border-radius:\s*999px/s);
+    expect(css).toMatch(
+      /\.ps-header-tools \.ps-btn-danger\s*\{[^}]*border-radius:\s*999px/s,
+    );
+    expect(css).toMatch(/\.ps-tabs-trailing \.ps-btn\s*\{[^}]*border-radius:\s*999px/s);
     unmount();
   });
 });

@@ -1,15 +1,19 @@
 import { useTranslation } from "react-i18next";
 import type { ProjectPipeline } from "../api/projects";
 import { formatBytesLocalized } from "../lib/trainPipeline";
+import {
+  classImbalance,
+  imbalanceFactorLabel,
+  imbalanceWeightsCompensate,
+} from "./classImbalance";
 import { formatPlanEta } from "./planCommands";
-import type { ClassStatRow, TrainWizardDraft } from "./types";
+import type { TrainWizardDraft } from "./types";
 
 type Props = {
   draft: TrainWizardDraft;
   pipeline: ProjectPipeline | null;
   selectedCalls: string[];
   annotated: number;
-  rareClass: ClassStatRow | null;
   paramsOk: boolean;
   planEtaTotalMin: number;
   modelDirTaken: boolean;
@@ -21,13 +25,64 @@ export function TrainWizardPreflightChecks({
   pipeline,
   selectedCalls,
   annotated,
-  rareClass,
   paramsOk,
   planEtaTotalMin,
   modelDirTaken,
   locale,
 }: Props) {
   const { t } = useTranslation();
+  const imbalance = classImbalance(draft.classes);
+  const imbalanceWarn = imbalance.ratio || imbalance.few;
+  const weightsHelp = imbalanceWeightsCompensate(draft.model.call_weights);
+  const imbalanceDetail = (() => {
+    if (!imbalanceWarn || !imbalance.rare) return t("wizard.checkImbalanceOk");
+    const parts: string[] = [];
+    if (imbalance.ratio && imbalance.common) {
+      const factor = imbalanceFactorLabel(
+        imbalance.common.count,
+        imbalance.rare.count,
+        locale,
+      );
+      const key =
+        factor == null
+          ? weightsHelp
+            ? "wizard.checkImbalanceRatioZeroWeights"
+            : "wizard.checkImbalanceRatioZero"
+          : weightsHelp
+            ? "wizard.checkImbalanceRatioWeights"
+            : "wizard.checkImbalanceRatio";
+      parts.push(
+        t(key, {
+          common: imbalance.common.id,
+          commonCount: imbalance.common.count,
+          rare: imbalance.rare.id,
+          rareCount: imbalance.rare.count,
+          factor,
+          weights: draft.model.call_weights,
+        }),
+      );
+    }
+    if (imbalance.few) {
+      const listed = imbalance.fewClasses;
+      const onlyNamedRare =
+        imbalance.ratio &&
+        listed.length === 1 &&
+        listed[0]?.id === imbalance.rare.id;
+      parts.push(
+        onlyNamedRare
+          ? t("wizard.checkImbalanceFewAfterRatio")
+          : listed.length > 1
+            ? t("wizard.checkImbalanceFewMany", {
+                classes: listed.map((row) => `${row.id} (${row.count})`).join(", "),
+              })
+            : t("wizard.checkImbalanceFew", {
+                name: imbalance.rare.id,
+                count: imbalance.rare.count,
+              }),
+      );
+    }
+    return parts.join(" ");
+  })();
 
   return (
     <ul className="tw-checks">
@@ -81,18 +136,11 @@ export function TrainWizardPreflightChecks({
             : t("wizard.checkParamsDetailBad")}
         </span>
       </li>
-      <li className={rareClass ? "is-warn" : "is-ok"}>
+      <li className={imbalanceWarn ? "is-warn" : "is-ok"}>
         <span className="tw-check-title">
           {t("wizard.checkImbalanceTitle")}
         </span>
-        <span className="tw-check-detail">
-          {rareClass
-            ? t("wizard.checkImbalanceDetail", {
-                name: rareClass.id,
-                count: rareClass.count,
-              })
-            : t("wizard.checkImbalanceOk")}
-        </span>
+        <span className="tw-check-detail">{imbalanceDetail}</span>
       </li>
       <li className="is-warn">
         <span className="tw-check-title">

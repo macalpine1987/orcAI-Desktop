@@ -263,7 +263,8 @@ export function PredictFilterStudio({
                   m.busy ||
                   m.previewPaths.length === 0 ||
                   !limitsPath ||
-                  m.limitsInverted
+                  m.limitsInverted ||
+                  m.suffixMissing
                 }
                 onClick={() => void m.onApplyClick()}
               >

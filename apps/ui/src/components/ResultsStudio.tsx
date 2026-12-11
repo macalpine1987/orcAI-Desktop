@@ -5,6 +5,10 @@ import type {
   ResultsSummaryResponse,
   ResultsSummaryRow,
 } from "../api/results";
+import {
+  resultsSourceUnavailable,
+  type ResultsSourceFlags,
+} from "../lib/resultsSourcePresence";
 import { useClassPublicationNames } from "../hooks/useClassPublicationNames";
 import {
   formatDetectionTypeLabel,
@@ -34,6 +38,8 @@ type Props = {
   data: ResultsSummaryResponse;
   source: ResultsSource;
   onSourceChange: (source: ResultsSource) => void;
+  /** Null until the project scan is known; empty sources stay visible and are not clickable. */
+  sourceFlags?: ResultsSourceFlags | null;
   busy?: boolean;
   exportBusy?: boolean;
   onExportCsv: (rows: ResultsSummaryRow[]) => void;
@@ -47,6 +53,7 @@ export function ResultsStudio({
   data,
   source,
   onSourceChange,
+  sourceFlags = null,
   busy = false,
   exportBusy = false,
   onExportCsv,
@@ -172,18 +179,22 @@ export function ResultsStudio({
           role="group"
           aria-label={t("results.sourceAria")}
         >
-          {SOURCES.map((id) => (
-            <button
-              key={id}
-              type="button"
-              className="predict-tab"
-              aria-selected={source === id}
-              disabled={busy}
-              onClick={() => onSourceChange(id)}
-            >
-              {t(`results.source.${id}`)}
-            </button>
-          ))}
+          {SOURCES.map((id) => {
+            const unavailable = resultsSourceUnavailable(sourceFlags, id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className="predict-tab"
+                aria-selected={source === id}
+                disabled={busy || unavailable}
+                title={unavailable ? t(`results.sourceDisabled.${id}`) : undefined}
+                onClick={() => onSourceChange(id)}
+              >
+                {t(`results.source.${id}`)}
+              </button>
+            );
+          })}
         </div>
         <div className="results-studio-toolbar-actions">
           <button
@@ -233,7 +244,11 @@ export function ResultsStudio({
         </p>
       ) : null}
 
-      <ResultsStudioKpi view={kpiView} thresholds={data.summary.thresholds} />
+      <ResultsStudioKpi
+        view={kpiView}
+        source={data.source}
+        thresholds={data.summary.thresholds}
+      />
       <ResultsStudioClassChart
         classCols={classCols}
         classMax={classMax}

@@ -158,12 +158,19 @@ def set_project_focus(project_id: str, focus: str) -> dict[str, Any]:
         if not row:
             raise FileNotFoundError("Project not found")
         project_dir = Path(row["path"])
-    if project_dir.is_dir():
-        _write_desktop_focus_file(project_dir, normalized)
     with db_session() as conn:
         if not get_project_row(conn, project_id):
             raise FileNotFoundError("Project not found")
         set_project_focus_row(conn, project_id, normalized)
+    if project_dir.is_dir():
+        try:
+            _write_desktop_focus_file(project_dir, normalized)
+        except OSError:
+            # A stale desktop_focus.json would overwrite the new SQLite value
+            # on the next project read. Drop it so the database stays in force.
+            with contextlib.suppress(OSError):
+                _desktop_focus_path(project_dir).unlink(missing_ok=True)
+            raise
     from orcai_desktop_sidecar.project_crud import get_project
     project = get_project(project_id)
     if project is None:

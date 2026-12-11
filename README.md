@@ -2,7 +2,7 @@
 
 Desktop application for [orcAI](https://github.com/ethz-tb/orcAI), a tool for training, testing and applying AI models that detect acoustic signals in spectrograms generated from audio recordings.
 
-> **Status:** working prototype. Based on orcAI **3.0.4**. Current Desktop release: **1.0.5**.
+> **Status:** working prototype. Based on orcAI **3.0.5**. Current Desktop release: **1.0.5**.
 
 ![Home — runtime, current project, and recent jobs](docs/screenshots/home.png)
 
@@ -55,7 +55,7 @@ The app has three parts:
 
 1. **Tauri 2 shell** (`src-tauri/`) — native window, system dialogs, packaging, sidecar process lifecycle.
 2. **React interface** (`apps/ui/`) — Lab UI (Vite + TypeScript + Tailwind). In development: `http://localhost:1420`.
-3. **FastAPI sidecar** (`apps/sidecar/`) — local Python service that wraps orcAI **3.0.4** for recognition, training, spectrograms, and project I/O. Development and release builds use a bundled / prepared Python environment, not a random system interpreter.
+3. **FastAPI sidecar** (`apps/sidecar/`) — local Python service that wraps orcAI **3.0.5** for recognition, training, spectrograms, and project I/O. Development and release builds use a bundled / prepared Python environment, not a random system interpreter.
 
 The UI talks to the sidecar over HTTP on localhost. In development the sidecar picks a free port for the session. Sidecar routes: [`apps/sidecar/README.md`](apps/sidecar/README.md).
 
@@ -65,7 +65,7 @@ The UI talks to the sidecar over HTTP on localhost. In development the sidecar p
 orcai-desktop/
 ├── apps/
 │   ├── ui/            # React Lab interface
-│   └── sidecar/       # FastAPI sidecar (orcAI 3.0.4)
+│   └── sidecar/       # FastAPI sidecar (orcAI 3.0.5)
 ├── src-tauri/         # Tauri 2 shell
 ├── scripts/           # Icons, sidecar prep, macOS release / autonomy gate
 ├── docs/

@@ -9,7 +9,7 @@ from typing import Any
 
 # Structured line for Desktop console / resume sync (orcAI CSV uses silent per-file msgr).
 PREDICT_FILE_LOG_RE = re.compile(
-    r"^\[predict-file\]\s+(\d+)/(\d+)\s+(\S+)",
+    r"^\[predict-file\]\s+(\d+)/(\d+)\s+(.+?)\s*$",
 )
 _STEM_FROM_TQDM_RE = re.compile(r"^([^:\-]+?)(?:\s*[-:].*)?$")
 

@@ -62,40 +62,6 @@ export function formatPredictEta(seconds: number): string {
   return rm > 0 ? `~${h}h ${rm}m` : `~${h}h`;
 }
 
-/** Sum of known WAV durations (seconds); null if none known. */
-export function sumPredictQueueDurationSec(
-  files: Array<{ duration_sec: number | null | undefined }>,
-): number | null {
-  let sum = 0;
-  let known = 0;
-  for (const f of files) {
-    const d = f.duration_sec;
-    if (typeof d === "number" && Number.isFinite(d) && d > 0) {
-      sum += d;
-      known += 1;
-    }
-  }
-  return known === 0 ? null : sum;
-}
-
-/** Total audio duration label for queue header (m03: «4.6 ч» / «4.6 h»). */
-export function formatPredictQueueHours(
-  files: Array<{ duration_sec: number | null | undefined }>,
-  unitHours: string,
-  unitMinutes: string,
-): string | null {
-  const sum = sumPredictQueueDurationSec(files);
-  if (sum == null) {
-    // Empty queue still shows «0 ч» so the meta never looks like a lone dash.
-    return files.length === 0 ? `0 ${unitHours}` : null;
-  }
-  const hours = sum / 3600;
-  if (hours < 0.1) {
-    return `${Math.max(1, Math.round(sum / 60))} ${unitMinutes}`;
-  }
-  return `${hours.toFixed(1)} ${unitHours}`;
-}
-
 /**
  * Shared `-o` directory/file: same WAV stem with different channels will
  * overwrite each other (orcAI omits channel in the output name).

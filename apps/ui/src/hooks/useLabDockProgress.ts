@@ -5,6 +5,15 @@ import { useNowSec } from "./useNowSec";
 import { useLabJobOptional } from "../lab/LabJobContext";
 import { jobCommandLabel } from "../lib/jobCommandLabel";
 import {
+  episodeBarPercent,
+  useFileChangeEpisode,
+} from "../lib/fileChangeEpisode";
+import {
+  importJobBarPercent,
+  importJobDoneCount,
+  importJobPathTotal,
+} from "../lib/importJobProgress";
+import {
   formatDuration,
   isJobProgressIndeterminate,
   jobDurationSec,
@@ -40,6 +49,7 @@ export function useLabDockProgress(options?: {
   const lab = useLabJobOptional();
   const { activeJob } = useJobsListContext();
   const predictBatch = usePredictBatchOptional();
+  const fileEpisode = useFileChangeEpisode();
 
   const statusJob = activeJob ?? lab?.selectedJob ?? null;
   const pct = statusJob ? jobProgressPercent(statusJob) : null;
@@ -69,6 +79,18 @@ export function useLabDockProgress(options?: {
         )
       : null;
 
+  const importTotal = importJobPathTotal(statusJob);
+  const importActive =
+    importTotal > 0 &&
+    statusJob != null &&
+    (statusJob.status === "running" || statusJob.status === "pending");
+  const importBarPct = importActive
+    ? importJobBarPercent(statusJob, importTotal)
+    : null;
+  const importDone = importActive
+    ? importJobDoneCount(statusJob, importTotal)
+    : null;
+
   let statusText = expanded
     ? t("lab.dockStatusOpen")
     : t("lab.dockStatusClosed");
@@ -79,34 +101,37 @@ export function useLabDockProgress(options?: {
     (statusJob.status === "running" || statusJob.status === "pending")
   ) {
     statusText = t("lab.importAudioRunning");
+  } else if (
+    statusJob?.command === "import-annotations" &&
+    (statusJob.status === "running" || statusJob.status === "pending")
+  ) {
+    statusText = t("lab.importAnnotationsRunning");
+  } else if (
+    statusJob?.command === "create-recording-table" &&
+    (statusJob.status === "running" || statusJob.status === "pending")
+  ) {
+    statusText = t("lab.tableSyncRunning");
   } else if (statusJob) {
     statusText = `${jobCommandLabel(statusJob.command, t)} · ${t(jobStatusI18nKey(statusJob.status))}`;
   }
 
-  const importPaths = Array.isArray(statusJob?.params?.paths)
-    ? (statusJob.params.paths as unknown[])
-    : [];
-  const importTotal =
-    statusJob?.command === "import-audio" && importPaths.length > 0
-      ? importPaths.length
-      : 0;
-  const importDone =
-    importTotal > 0 && pct != null
-      ? Math.min(importTotal, Math.round((pct / 100) * importTotal))
-      : null;
-
   const showProgress = predictBatchActive
     ? predictStripPct != null
-    : statusJob != null &&
-      statusJob.status === "running" &&
-      (pct != null || isJobProgressIndeterminate(statusJob));
+    : importActive
+      ? true
+      : statusJob != null &&
+        statusJob.status === "running" &&
+        (pct != null || isJobProgressIndeterminate(statusJob));
 
   const barPercent = predictBatchActive
     ? (predictStripPct ?? 0)
-    : pct;
+    : importActive
+      ? (importBarPct ?? 0)
+      : pct;
 
   const forceIndeterminate =
     !predictBatchActive &&
+    !importActive &&
     statusJob != null &&
     statusJob.status === "running" &&
     isJobProgressIndeterminate(statusJob);
@@ -140,6 +165,26 @@ export function useLabDockProgress(options?: {
   const ledStatus: JobRecord["status"] | null = predictBatchActive
     ? "running"
     : (statusJob?.status ?? null);
+
+  if (fileEpisode && !predictBatchActive) {
+    const episodePercent = episodeBarPercent(fileEpisode);
+    return {
+      statusJob,
+      statusText: t(fileEpisode.statusKey),
+      showProgress: true,
+      barPercent: episodePercent,
+      forceIndeterminate: false,
+      accentBatch: true,
+      filesLabel: t("lab.dockFiles", {
+        done: Math.min(fileEpisode.total, fileEpisode.done),
+        total: fileEpisode.total,
+      }),
+      pctLabel: null,
+      durationLabel,
+      ledStatus: ledStatus ?? "running",
+      predictBatchActive,
+    };
+  }
 
   return {
     statusJob,

@@ -88,7 +88,7 @@ export function ClearedActiveProjectBanner() {
           <button
             ref={okRef}
             type="button"
-            className="cleared-active-project-modal-ok"
+            className="ps-btn ps-btn-primary"
             onClick={dismiss}
           >
             {t("home.clearedActiveProjectDismiss")}

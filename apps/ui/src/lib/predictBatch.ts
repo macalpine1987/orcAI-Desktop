@@ -10,7 +10,8 @@ export function predictFileNeedsOverwrite(file: PredictQueueFile): boolean {
   return (
     file.status === "done" ||
     file.status === "filtered" ||
-    Boolean(file.labelPath?.trim())
+    Boolean(file.labelPath?.trim()) ||
+    Boolean(file.filteredPath?.trim())
   );
 }
 
@@ -91,15 +92,38 @@ export function predictSelectionCsvPath(projectDir: string): string {
   return `${root}${sep}.orcai-desktop${sep}predict_selection.csv`;
 }
 
-/** True when the pending WAV set is a proper subset of recording_table stems. */
+function recordingTableStems(
+  tableRows: Array<{ recording: string }>,
+): Set<string> {
+  return new Set(
+    tableRows.map((row) => predictRecordingStem(row.recording)).filter(Boolean),
+  );
+}
+
+/** Pending WAV whose stem is not a row of the loaded recording table. */
+export function pendingStemsOutsideTable(
+  pending: PredictQueueFile[],
+  tableRows: Array<{ recording: string }> | null | undefined,
+): boolean {
+  if (!tableRows?.length || pending.length === 0) return false;
+  const tableStems = recordingTableStems(tableRows);
+  return pending.some((file) => {
+    const stem = predictRecordingStem(file.name);
+    return stem.length > 0 && !tableStems.has(stem);
+  });
+}
+
+/**
+ * True when every pending stem is in the table and the table still has
+ * rows that are not pending. A WAV outside the table is not a subset.
+ */
 export function isCsvPredictSelectionSubset(
   pending: PredictQueueFile[],
   tableRows: Array<{ recording: string }> | null | undefined,
 ): boolean {
   if (!tableRows?.length || pending.length === 0) return false;
-  const tableStems = new Set(
-    tableRows.map((row) => predictRecordingStem(row.recording)).filter(Boolean),
-  );
+  if (pendingStemsOutsideTable(pending, tableRows)) return false;
+  const tableStems = recordingTableStems(tableRows);
   if (tableStems.size === 0) return false;
   const pendingStems = new Set(pending.map((f) => predictRecordingStem(f.name)));
   for (const stem of tableStems) {
@@ -130,9 +154,16 @@ export function csvPredictCliRecordingPath(args: {
 export function canUseCsvPredictBatch(
   pending: PredictQueueFile[],
   tablePath: string | null | undefined,
+  tableRows?: Array<{ recording: string }> | null,
 ): boolean {
   const table = tablePath?.trim();
-  return Boolean(table) && pending.length > 0 && pending.every((f) => f.kind === "wav");
+  if (!table || pending.length === 0 || !pending.every((f) => f.kind === "wav")) {
+    return false;
+  }
+  // A selected WAV that is not in the table must run on its own path.
+  // A CSV job would drop it or reject the whole batch.
+  if (tableRows && pendingStemsOutsideTable(pending, tableRows)) return false;
+  return true;
 }
 
 export type PredictBatchFileResult = {
@@ -163,7 +194,7 @@ export function parsePredictFileLogLine(
   if (!log?.length) return null;
   for (let i = log.length - 1; i >= 0; i -= 1) {
     const line = log[i] ?? "";
-    const m = line.match(/\[predict-file\]\s+(\d+)\/(\d+)\s+(\S+)/);
+    const m = line.match(/\[predict-file\]\s+(\d+)\/(\d+)\s+(.+?)\s*$/);
     if (!m) continue;
     return {
       current: Number(m[1]),
@@ -203,6 +234,7 @@ export function predictFileQueuePatchesFromLog(
   pending: PredictQueueFile[],
   parsed: { current: number; total: number; stem: string },
   inferLabelPath: (file: PredictQueueFile) => string,
+  labelReady?: (file: PredictQueueFile, labelPath: string) => boolean,
 ): PredictFileQueuePatch[] {
   const idx = pending.findIndex(
     (f) => predictRecordingStem(f.name) === parsed.stem,
@@ -216,10 +248,15 @@ export function predictFileQueuePatchesFromLog(
   for (let i = 0; i < pending.length; i += 1) {
     const file = pending[i]!;
     if (i < idx) {
+      // orcAI skips a file on ValueError and still advances the log line.
+      // A guessed path is not enough to call the row done.
+      if (!labelReady) continue;
+      const labelPath = file.labelPath?.trim() || inferLabelPath(file);
+      if (!labelPath || !labelReady(file, labelPath)) continue;
       patches.push({
         name: file.name,
         status: "done",
-        labelPath: file.labelPath?.trim() || inferLabelPath(file),
+        labelPath,
       });
     } else if (i === idx) {
       patches.push({ name: file.name, status: "running" });

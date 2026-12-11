@@ -39,7 +39,7 @@ import { useSaveNotice } from "../ui/saveNotice";
 
 export function useProjectsPageModel() {
   const { t } = useTranslation();
-  const { notifySaved, notifyHeaderError, dismissHeaderError } = useSaveNotice();
+  const { notifySaved, notifyHeaderError, notifyHeaderInfo } = useSaveNotice();
   const { engineReady, online: sidecarOnline } = useSidecarStatus();
   const trackJobInLab = useTrackJobInLab();
   const navigate = useNavigate();
@@ -228,6 +228,7 @@ export function useProjectsPageModel() {
     setAnnotations,
     setArtifacts,
     setParameters,
+    setParametersLoading,
     loadDetail,
     loadTable,
     loadArtifacts,
@@ -236,8 +237,6 @@ export function useProjectsPageModel() {
     refreshProjectData,
     annotations,
     annotationsLoading,
-    parameters,
-    parametersLoading,
     loadAnnotations,
     loadParameters,
     activeJob,
@@ -292,9 +291,6 @@ export function useProjectsPageModel() {
     onConfirmDeleteFiles,
     onChannelChange,
     toggleRow,
-    importQueue,
-    cancelImportQueue,
-    dismissImportQueue,
   } = useProjectRecordingActions({
     t,
     detail,
@@ -317,7 +313,7 @@ export function useProjectsPageModel() {
     trackJobInLab,
     notifySaved,
     notifyHeaderError,
-    dismissHeaderError,
+    notifyHeaderInfo,
   });
 
   // ---------------------------------------------------------------- actions · navigation
@@ -399,8 +395,8 @@ export function useProjectsPageModel() {
     wizardError, setWizardError, openWizard, cancelWizard, onWizardPickParent, onWizardNext,
     onWizardDisplayName, selectProject, onOpenFolder, onOpenExisting, onChangeFocus,
     onDeleteProject, onInit, importWavPaths, onAddWav, importAnnotationPaths, onAddAnnotations,
-    onDeleteAnnotations, onConfirmDeleteFiles, onChannelChange, toggleRow, importQueue,
-    cancelImportQueue, dismissImportQueue, onToggleAutoSyncCsv,
+    onDeleteAnnotations, onConfirmDeleteFiles, onChannelChange, toggleRow,
+    onToggleAutoSyncCsv,
     openPredict, onPredict, trainWizardBlocked, onOpenTraining, onNextStep,
     onValidateParameters, onSaveParameters, onExportParameters, subtitle, tabCounts,
   };

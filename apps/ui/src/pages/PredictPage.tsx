@@ -67,7 +67,6 @@ export function PredictPage() {
     queueBusy,
     resultsSpectrogramResolvedLabel,
     analysisLabelSource,
-    onResultsDetectionTotalChange,
     resultsExportableFiles,
     resultsDoneFileCount,
     runAudacityExport,
@@ -290,7 +289,6 @@ export function PredictPage() {
                 onSelectActive={onSelectActive}
                 onLabelOverride={setSpectrogramLabelOverride}
                 onQueueChange={setQueue}
-                onDetectionTotalChange={onResultsDetectionTotalChange}
                 focusNav={
                   analysisFocus &&
                   (!navState.wavPath || navState.wavPath === active?.path)

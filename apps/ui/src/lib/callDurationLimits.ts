@@ -26,10 +26,10 @@ export const ORCAI_V1_PUBLICATION_LIMITS: CallDurationLimits = {
 
 export function parseBound(raw: unknown): DurationBound {
   if (raw === null || raw === undefined || raw === "") return null;
-  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) return raw;
   if (typeof raw === "string" && raw.trim() !== "") {
     const n = Number(raw);
-    if (Number.isFinite(n)) return n;
+    if (Number.isFinite(n) && n >= 0) return n;
   }
   return null;
 }
@@ -44,7 +44,6 @@ export function parseLimitsJson(text: string): CallDurationLimits {
     if (!Array.isArray(value) || value.length < 1) continue;
     out[key] = [parseBound(value[0]), parseBound(value[1])];
   }
-  if (!("default" in out)) out.default = [null, null];
   return out;
 }
 
@@ -56,25 +55,25 @@ function isNoOpDurationPair(pair: [DurationBound, DurationBound] | undefined): b
 
 /**
  * Engine default_call_duration_limits.json lists every class as [0, null], which
- * shadows `default` in `_check_duration`. Drop those no-op class rows so an edit
- * to `default` applies. Keep class [0, null] when default itself has a limit.
+ * shadows `default` in `_check_duration` (class key wins, null max is infinity).
+ * Drop every no-op class row so the class falls through to `default`.
+ * Do not invent a `default` key the file did not have.
  */
 export function collapseNoOpClassLimits(limits: CallDurationLimits): CallDurationLimits {
-  const def = limits.default ?? [null, null];
-  const classes = Object.entries(limits).filter(([key]) => key !== "default");
-  if (classes.some(([, pair]) => !isNoOpDurationPair(pair))) {
-    return { default: def, ...Object.fromEntries(classes) };
+  const classes = Object.entries(limits).filter(
+    ([key, pair]) => key !== "default" && !isNoOpDurationPair(pair),
+  );
+  const out: CallDurationLimits = Object.fromEntries(classes);
+  if ("default" in limits) {
+    out.default = limits.default ?? [null, null];
   }
-  if (!isNoOpDurationPair(def)) {
-    return { default: def, ...Object.fromEntries(classes) };
-  }
-  return { default: def };
+  return out;
 }
 
 export function serializeLimitsJson(limits: CallDurationLimits): string {
   const compact = collapseNoOpClassLimits(limits);
   const keys = [
-    "default",
+    ...("default" in compact ? (["default"] as const) : []),
     ...FILTER_CLASS_ORDER.filter((k) => k in compact),
     ...Object.keys(compact).filter(
       (k) => k !== "default" && !FILTER_CLASS_ORDER.includes(k),

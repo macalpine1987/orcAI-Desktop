@@ -46,6 +46,23 @@ describe("sanitizeWizardDataPaths", () => {
     });
   });
 
+  it("replaces the project root with the file defaults", () => {
+    expect(
+      sanitizeWizardDataPaths(
+        {
+          recordingTableRel: root,
+          annotationsRel: root,
+          equivalencesRel: `${root}/`,
+        },
+        root,
+      ),
+    ).toEqual({
+      recordingTableRel: DEFAULT_RECORDING_TABLE_REL,
+      annotationsRel: DEFAULT_ANNOTATIONS_REL,
+      equivalencesRel: DEFAULT_EQUIVALENCES_REL,
+    });
+  });
+
   it("rejects annotation import source outside the project", () => {
     const source = "/Users/me/Downloads/orcAI-labels";
     expect(

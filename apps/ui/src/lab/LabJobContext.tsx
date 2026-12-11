@@ -11,6 +11,7 @@ import { fetchJob, type JobRecord } from "../api/jobs";
 import { useJobsListOptional } from "../jobs/JobsListContext";
 import { useSidecarStatus } from "../hooks/useSidecarStatus";
 import { mergeJobRecords, pickActiveJob } from "../lib/jobFormat";
+import { shouldPinPresentedJob } from "./presentJob";
 
 export type LabDockTab = "log" | "inspector" | "errors" | "command";
 
@@ -18,6 +19,8 @@ type LabJobContextValue = {
   selectedJobId: string | null;
   selectedJob: JobRecord | null;
   selectJob: (id: string | null) => void;
+  /** Show this job in the console. Pin only while it is still queued or running. */
+  presentJob: (id: string, status: JobRecord["status"]) => void;
   refreshSelectedJob: () => Promise<void>;
   dockTab: LabDockTab;
   setDockTab: (tab: LabDockTab) => void;
@@ -39,6 +42,12 @@ export function LabJobProvider({ children }: { children: ReactNode }) {
     setSelectedJobId(id);
     setSelectionPinned(Boolean(id));
     if (id) setDockTab("log");
+  }, []);
+
+  const presentJob = useCallback((id: string, status: JobRecord["status"]) => {
+    setSelectedJobId(id);
+    setDockTab("log");
+    setSelectionPinned(shouldPinPresentedJob(status));
   }, []);
 
   useEffect(() => {
@@ -112,11 +121,12 @@ export function LabJobProvider({ children }: { children: ReactNode }) {
       selectedJobId,
       selectedJob,
       selectJob,
+      presentJob,
       refreshSelectedJob,
       dockTab,
       setDockTab,
     }),
-    [selectedJobId, selectedJob, selectJob, refreshSelectedJob, dockTab],
+    [selectedJobId, selectedJob, selectJob, presentJob, refreshSelectedJob, dockTab],
   );
 
   return (

@@ -16,6 +16,9 @@ describe("segmentPassesProbabilityFloor", () => {
     expect(segmentPassesProbabilityFloor(0.9, 90)).toBe(false);
     expect(segmentPassesProbabilityFloor(0.91, 90)).toBe(true);
     expect(segmentPassesProbabilityFloor(0.89, 90)).toBe(false);
+    expect(segmentPassesProbabilityFloor(0.07, 7)).toBe(false);
+    expect(segmentPassesProbabilityFloor(0.14, 14)).toBe(false);
+    expect(segmentPassesProbabilityFloor(0.071, 7)).toBe(true);
   });
 
   it("keeps missing mean_p when a floor is set (annotations / compare)", () => {

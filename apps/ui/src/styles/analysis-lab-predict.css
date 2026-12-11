@@ -132,7 +132,9 @@
   }
 
   .predict-results-class-check {
+    -webkit-appearance: none;
     appearance: none;
+    color-scheme: light;
     box-sizing: border-box;
     width: 0.8rem;
     height: 0.8rem;
@@ -146,7 +148,15 @@
 
   .predict-results-class-check:not(:disabled) {
     border-color: #f0f0f2;
-    background: #f0f0f2;
+    background-color: #f0f0f2;
+  }
+
+  /* Unchecked class that still has detections: white square, no checkmark. */
+  .predict-results-class-row.is-off .predict-results-class-check {
+    border-color: #f0f0f2;
+    background-color: #f0f0f2;
+    background-image: none;
+    opacity: 1;
   }
 
   .predict-results-class-check:checked {

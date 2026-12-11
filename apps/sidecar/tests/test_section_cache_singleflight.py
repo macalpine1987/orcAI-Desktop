@@ -95,5 +95,34 @@ class TestSectionCacheSingleflight(unittest.TestCase):
         self.assertEqual(cache["k"][1], {"ok": True})
 
 
+class TestResultsCacheInvalidation(unittest.TestCase):
+    def test_drop_one_project_directory(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        from orcai_desktop_sidecar.runtime_state import (
+            invalidate_results_cache,
+            put_results_cache,
+            results_cache,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "old"
+            keep = Path(tmp) / "keep"
+            old.mkdir()
+            keep.mkdir()
+            old_key = str(old.resolve())
+            keep_key = str(keep.resolve())
+            results_cache.clear()
+            try:
+                put_results_cache((old_key, "predicted"), {"rows": [1]})
+                put_results_cache((keep_key, "predicted"), {"rows": [2]})
+                invalidate_results_cache(str(old))
+                self.assertNotIn((old_key, "predicted"), results_cache)
+                self.assertEqual(results_cache[(keep_key, "predicted")][1]["rows"], [2])
+            finally:
+                results_cache.clear()
+
+
 if __name__ == "__main__":
     unittest.main()

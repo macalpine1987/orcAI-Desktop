@@ -1,5 +1,4 @@
 import { getSidecarBase } from "./sidecar";
-import { liveLargeWavOptimize } from "../lib/integrationSettings";
 
 export type LabelSegment = {
   start: number;
@@ -54,9 +53,6 @@ export async function fetchLabelsPreview(
   }
   if (options?.computeTfBounds === false) {
     url.searchParams.set("compute_tf_bounds", "false");
-  }
-  if (liveLargeWavOptimize()) {
-    url.searchParams.set("windowed", "true");
   }
   const timeoutMs = 120_000;
   let signal = options?.signal;

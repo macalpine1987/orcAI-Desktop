@@ -70,14 +70,17 @@ describe("Russian steps and tips use 1 / 2–4 / 5+ forms", () => {
     expect(phrase("ru", "shellHealth.unpairedAnn", 5)).toContain("5 аннотаций без WAV");
 
     expect(phrase("ru", "shellHealth.annGap", 1)).toBe(
-      "1 запись с WAV без аннотаций. Для обучения нужна парная разметка.",
+      "1 запись без аннотаций. Для обучения нужен парный файл аннотаций.",
     );
-    expect(phrase("ru", "shellHealth.annGap", 3)).toContain("3 записи с WAV без аннотаций");
-    expect(phrase("ru", "shellHealth.annGap", 5)).toContain("5 записей с WAV без аннотаций");
-    expect(phrase("ru", "shellHealth.annGap", 5)).toContain("нужна парная разметка");
+    expect(phrase("ru", "shellHealth.annGap", 3)).toBe(
+      "3 записи без аннотаций. Для обучения нужны парные файлы аннотаций.",
+    );
+    expect(phrase("ru", "shellHealth.annGap", 5)).toBe(
+      "5 записей без аннотаций. Для обучения нужны парные файлы аннотаций.",
+    );
 
     expect(phrase("ru", "shellHealth.tableStale", 0)).toBe(
-      "Таблица записей устарела или отсутствует. Обновите её в «Проектах».",
+      "Таблица записей устарела или отсутствует. Обновите её в разделе «Проекты».",
     );
   });
 });
@@ -118,10 +121,24 @@ describe("English steps and tips use a singular for one", () => {
     expect(phrase("en", "shellHealth.unpairedAnn", 1)).toContain("1 annotation has no WAV");
     expect(phrase("en", "shellHealth.unpairedAnn", 2)).toContain("2 annotations have no WAV");
     expect(phrase("en", "shellHealth.annGap", 1)).toBe(
-      "1 WAV recording has no annotations. Training needs a paired label file.",
+      "1 recording has no annotations. Training needs a paired annotation file.",
     );
     expect(phrase("en", "shellHealth.annGap", 2)).toBe(
-      "2 WAV recordings have no annotations. Training needs paired label files.",
+      "2 recordings have no annotations. Training needs paired annotation files.",
     );
+    expect(phrase("en", "shellHealth.unpairedAnn", 1)).toContain("Training will skip it");
+    expect(phrase("en", "shellHealth.unpairedAnn", 2)).toContain("Training will skip them");
+
+    expect(phrase("ru", "results.filesFailed", 1)).toBe("Пропущен 1 нечитаемый файл меток.");
+    expect(phrase("ru", "results.filesFailed", 2)).toBe("Пропущено 2 нечитаемых файла меток.");
+    expect(phrase("ru", "results.filesFailed", 5)).toBe("Пропущено 5 нечитаемых файлов меток.");
+    expect(phrase("en", "results.filesFailed", 1)).toBe("Skipped 1 unreadable label file.");
+    expect(phrase("en", "spectrogram.segments", 1)).toBe("1 segment");
+    expect(phrase("ru", "spectrogram.segments", 1)).toBe("1 сегмент");
+    expect(phrase("ru", "spectrogram.segments", 2)).toBe("2 сегмента");
+    expect(phrase("ru", "spectrogram.segments", 5)).toBe("5 сегментов");
+    expect(phrase("ru", "wizard.launched", 1)).toBe("В очередь поставлена 1 задача");
+    expect(phrase("ru", "wizard.launched", 2)).toBe("В очередь поставлено 2 задачи");
+    expect(phrase("en", "wizard.launched", 1)).toBe("Queued 1 job");
   });
 });

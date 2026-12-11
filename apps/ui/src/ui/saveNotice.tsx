@@ -25,6 +25,8 @@ export type HeaderTipNotice = {
 type SaveNoticeContextValue = {
   notifySaved: (message?: string) => void;
   notifyHeaderError: (message: string) => void;
+  /** Dismissible info chip. Stays until closed and outranks the short success flash. */
+  notifyHeaderInfo: (message: string) => void;
   /** Sticky tip slot by source (data-health / pipeline snippets). */
   setHeaderTip: (source: HeaderTipSource, tip: HeaderTipNotice | null) => void;
   headerError: string | null;
@@ -46,6 +48,7 @@ const TIP_PRIORITY: HeaderTipSource[] = ["snippets", "data-health"];
 export function SaveNoticeProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [stickyInfo, setStickyInfo] = useState<string | null>(null);
   const [headerError, setHeaderError] = useState<string | null>(null);
   const [tips, setTips] = useState<
     Partial<Record<HeaderTipSource, HeaderTipNotice>>
@@ -72,8 +75,17 @@ export function SaveNoticeProvider({ children }: { children: ReactNode }) {
     if (text) setHeaderError(text);
   }, []);
 
+  const notifyHeaderInfo = useCallback((next: string) => {
+    const text = next.trim();
+    if (text) setStickyInfo(text);
+  }, []);
+
   const dismissHeaderError = useCallback(() => {
     setHeaderError(null);
+  }, []);
+
+  const dismissHeaderInfo = useCallback(() => {
+    setStickyInfo(null);
   }, []);
 
   const setHeaderTip = useCallback(
@@ -108,6 +120,14 @@ export function SaveNoticeProvider({ children }: { children: ReactNode }) {
         onDismiss: dismissHeaderError,
       };
     }
+    if (stickyInfo) {
+      return {
+        kind: "info" as const,
+        message: stickyInfo,
+        dismissible: true,
+        onDismiss: dismissHeaderInfo,
+      };
+    }
     if (infoMessage) {
       return {
         kind: "info" as const,
@@ -130,12 +150,13 @@ export function SaveNoticeProvider({ children }: { children: ReactNode }) {
       };
     }
     return null;
-  }, [activeTip, dismissHeaderError, headerError, infoMessage, setHeaderTip]);
+  }, [activeTip, dismissHeaderError, dismissHeaderInfo, headerError, infoMessage, setHeaderTip, stickyInfo]);
 
   const value = useMemo(
     () => ({
       notifySaved,
       notifyHeaderError,
+      notifyHeaderInfo,
       setHeaderTip,
       headerError,
       dismissHeaderError,
@@ -146,6 +167,7 @@ export function SaveNoticeProvider({ children }: { children: ReactNode }) {
       dismissHeaderError,
       headerError,
       notifyHeaderError,
+      notifyHeaderInfo,
       notifySaved,
       setHeaderTip,
     ],

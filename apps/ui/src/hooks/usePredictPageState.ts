@@ -19,7 +19,13 @@ import { usePredictWorkspaceModelSync } from "../hooks/usePredictWorkspaceModelS
 import { usePredictPageLocalState } from "../hooks/usePredictPageLocalState";
 import { usePredictRunDerived } from "../hooks/usePredictRunDerived";
 import { usePredictPageActions } from "../hooks/usePredictPageActions";
-import { predictNavInactiveForWorkspace } from "../layout/navigation";
+import {
+  predictNavInactive,
+  predictNavNeedsInit,
+  navNeedsRecordingRow,
+  resolveShellFocus,
+} from "../layout/navigation";
+import { useLabSectionActive } from "../layout/LabSectionActiveContext";
 import { isPredictPath } from "../layout/labKeepAlivePaths";
 import { useProjectSummary } from "../hooks/useProjectSummary";
 import { useSidecarStatus } from "../hooks/useSidecarStatus";
@@ -39,7 +45,11 @@ export function usePredictPageState() {
   const trackJobInLab = useTrackJobInLab();
   const { engineReady, online, capabilities } = useSidecarStatus();
   const location = useLocation();
+  const predictSectionActive = useLabSectionActive();
   const navState = (location.state ?? {}) as PredictLocationState;
+  const modelsRefreshKey = isPredictPath(location.pathname)
+    ? `predict:${location.key}:${navState.model ?? ""}:${navState.modelDir ?? ""}`
+    : "hidden";
 
   const {
     queue,
@@ -57,17 +67,29 @@ export function usePredictPageState() {
     onAddWavs,
   } = usePredictQueue();
 
+  const { summary: projectSummary } = useProjectSummary(workspace.activeProjectId);
+
   // Predict stays mounted under LabKeepAliveHost on every work route. Only
   // bounce Home when the user is actually looking at Predict and focus forbids it —
   // otherwise changing focus on Projects (→ training) would yank the shell to /.
   useEffect(() => {
     if (!isPredictPath(location.pathname)) return;
-    if (predictNavInactiveForWorkspace(workspace)) {
+    if (predictNavInactive(resolveShellFocus(workspace))) {
       navigate("/", { replace: true });
+      return;
     }
-  }, [navigate, workspace, location.pathname]);
-
-  const { summary: projectSummary } = useProjectSummary(workspace.activeProjectId);
+    if (predictNavNeedsInit(workspace)) {
+      navigate("/projects", { replace: true });
+      return;
+    }
+    if (
+      navNeedsRecordingRow(
+        projectSummary?.readiness_lines.recordings.table_rows,
+      )
+    ) {
+      navigate("/projects", { replace: true });
+    }
+  }, [navigate, workspace, location.pathname, projectSummary]);
   const predictTableBlocked = isRecordingTableBlockingPredict({
     syncStatus: projectSummary?.recording_table.sync_status,
     wavCount:
@@ -125,6 +147,7 @@ export function usePredictPageState() {
     online,
     capabilities,
     active,
+    modelsRefreshKey,
   });
 
   const { recordingTableRows, recordingTableError } = usePredictRecordingTable({
@@ -247,7 +270,6 @@ export function usePredictPageState() {
     exportingResults,
     exportAudacityOpen,
     setExportAudacityOpen,
-    resultsDetectionCount,
     spectrogramLabelOverride,
     setSpectrogramLabelOverride,
     analysisLabelKind,
@@ -256,11 +278,9 @@ export function usePredictPageState() {
     setAnalysisFocus,
     resultsSpectrogramResolvedLabel,
     analysisLabelSource,
-    onResultsDetectionTotalChange,
     resultsExportableFiles,
     resultsDoneFileCount,
     runAudacityExport,
-    resultsTabBadgeCount,
   } = usePredictAnalysisResults({
     t,
     queue,
@@ -306,6 +326,7 @@ export function usePredictPageState() {
     presetModelGuardRef,
     seenProjectIdRef,
     workspaceActiveProjectId: workspace.activeProjectId,
+    sectionActive: predictSectionActive,
   });
 
   const {
@@ -338,7 +359,6 @@ export function usePredictPageState() {
     queueLoading,
     orcaiReady,
     batchRunning,
-    resultsTabBadgeCount,
     analysisTabHint,
   });
 
@@ -350,7 +370,6 @@ export function usePredictPageState() {
     exportingResults,
     exportAudacityOpen,
     setExportAudacityOpen,
-    resultsDetectionCount,
     predictTableBlocked,
     activeTab,
     setActiveTab,
@@ -415,11 +434,9 @@ export function usePredictPageState() {
     filterTabEnabled,
     resultsSpectrogramResolvedLabel,
     analysisLabelSource,
-    onResultsDetectionTotalChange,
     resultsExportableFiles,
     resultsDoneFileCount,
     runAudacityExport,
-    resultsTabBadgeCount,
     projectDisplayName,
     onToggleBatchSelect,
     tabs,

@@ -142,6 +142,16 @@ def compute_project_summary(project_id: str) -> dict[str, Any]:
             wav_count=wav_count,
         )
 
+    # File presence for the Results section, using the same names that section
+    # lists. None when the scan fails so the UI does not lock the section shut.
+    results_sources: dict[str, bool] | None = None
+    with contextlib.suppress(Exception):
+        from orcai_desktop_sidecar.adapters.results_summary import (
+            results_source_presence,
+        )
+
+        results_sources = results_source_presence(project_dir)
+
     return {
         "project_id": project_id,
         "display_name": project["display_name"],
@@ -201,6 +211,7 @@ def compute_project_summary(project_id: str) -> dict[str, Any]:
             },
         },
         "data_health": data_health,
+        "results_sources": results_sources,
         "next_actions": _compute_next_actions(
             readiness,
             table_sync=table_sync,

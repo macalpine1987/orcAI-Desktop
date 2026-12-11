@@ -1,15 +1,17 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { ToggleSwitch } from "../components/ToggleSwitch";
-import type { SidecarCapabilities } from "../api/sidecar";
-import type { ComputeDevice } from "../preferences/storage";
 import {
   CALL_WEIGHT_METHODS,
+  estimateTrain,
   FACTORY_MODEL,
+  trainPerEpochFloor,
   KERAS_INITIALIZERS,
-  parseWizardNumber,
+  trainBatchesThatFit,
 } from "./defaults";
-import { trainEstimateDeviceLabel } from "./trainEstimateDevice";
+import { trainEstimateSentence } from "./trainEstimateSentence";
+import { WizardNumberInput } from "./WizardNumberInput";
+import { WizardTextInput } from "./wizardFieldErrors";
 import type { CallWeightsMethod, TrainWizardDraft } from "./types";
 
 type Props = {
@@ -18,8 +20,7 @@ type Props = {
   inheritedLocked: boolean;
   projectId: string | null;
   trainEst: { hours: number; minutes: number };
-  computeDevice: ComputeDevice;
-  capabilities: SidecarCapabilities | null | undefined;
+  trainSnippets: number | null;
   onOpenSnippetCalc: () => void;
 };
 
@@ -29,11 +30,11 @@ export function TrainWizardModelStep({
   inheritedLocked,
   projectId,
   trainEst,
-  computeDevice,
-  capabilities,
+  trainSnippets,
   onOpenSnippetCalc,
 }: Props) {
   const { t } = useTranslation();
+  const [fieldEpoch, setFieldEpoch] = useState(0);
 
   return (
     <div className="tw-model">
@@ -49,7 +50,7 @@ export function TrainWizardModelStep({
                 ? t("wizard.finetuneInherited")
                 : t("wizard.resetDefaultsHint")
             }
-            onClick={() =>
+            onClick={() => {
               setDraft((d) => ({
                 ...d,
                 model: {
@@ -57,8 +58,9 @@ export function TrainWizardModelStep({
                   // Keep the name the user already chose on this step.
                   name: d.model.name.trim() || FACTORY_MODEL.name,
                 },
-              }))
-            }
+              }));
+              setFieldEpoch((n) => n + 1);
+            }}
           >
             {t("wizard.resetDefaults")}
           </button>
@@ -69,9 +71,12 @@ export function TrainWizardModelStep({
         <div className="tw-param-rows">
           <label className="tw-param-row">
             <span className="tw-param-label">{t("wizard.modelName")}</span>
-            <input
+            <WizardTextInput
+              fieldId="model.name"
+              fieldLabel={t("wizard.modelName")}
               className="tw-input tw-param-input"
               value={draft.model.name}
+              empty={!draft.model.name.trim()}
               onChange={(e) =>
                 setDraft((d) => ({
                   ...d,
@@ -121,28 +126,40 @@ export function TrainWizardModelStep({
             ).map(([key, label, kind]) => (
               <label key={key} className="tw-param-row">
                 <span className="tw-param-label">{t(`wizard.${label}`)}</span>
-                <input
-                  className="tw-input tw-param-input"
-                  value={String(draft.model[key])}
-                  disabled={inheritedLocked}
-                  title={inheritedLocked ? t("wizard.finetuneInherited") : undefined}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    setDraft((d) => ({
-                      ...d,
-                      model: {
-                        ...d.model,
-                        [key]:
-                          kind === "str"
-                            ? raw
-                            : parseWizardNumber(
-                                raw,
-                                Number(d.model[key]) || 0,
-                              ),
-                      },
-                    }));
-                  }}
-                />
+                {kind === "str" ? (
+                  <WizardTextInput
+                    fieldId={`model.${key}`}
+                    fieldLabel={t(`wizard.${label}`)}
+                    className="tw-input tw-param-input"
+                    value={String(draft.model[key])}
+                    empty={!inheritedLocked && !String(draft.model[key]).trim()}
+                    disabled={inheritedLocked}
+                    title={inheritedLocked ? t("wizard.finetuneInherited") : undefined}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setDraft((d) => ({
+                        ...d,
+                        model: { ...d.model, [key]: raw },
+                      }));
+                    }}
+                  />
+                ) : (
+                  <WizardNumberInput
+                    key={`${fieldEpoch}-${key}`}
+                    fieldId={`model.${key}`}
+                    fieldLabel={t(`wizard.${label}`)}
+                    className="tw-input tw-param-input"
+                    value={Number(draft.model[key])}
+                    disabled={inheritedLocked}
+                    title={inheritedLocked ? t("wizard.finetuneInherited") : undefined}
+                    onValue={(n) =>
+                      setDraft((d) => ({
+                        ...d,
+                        model: { ...d.model, [key]: n },
+                      }))
+                    }
+                  />
+                )}
                 <span className="tw-param-hint">{t(`wizard.${label}Hint`)}</span>
               </label>
             ))}
@@ -194,26 +211,36 @@ export function TrainWizardModelStep({
             ).map(([key, label, kind]) => (
               <label key={key} className="tw-param-row">
                 <span className="tw-param-label">{t(`wizard.${label}`)}</span>
-                <input
-                  className="tw-input tw-param-input"
-                  value={String(draft.model[key])}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    setDraft((d) => ({
-                      ...d,
-                      model: {
-                        ...d.model,
-                        [key]:
-                          kind === "str"
-                            ? raw
-                            : parseWizardNumber(
-                                raw,
-                                Number(d.model[key]) || 0,
-                              ),
-                      },
-                    }));
-                  }}
-                />
+                {kind === "str" ? (
+                  <WizardTextInput
+                    fieldId={`model.${key}`}
+                    fieldLabel={t(`wizard.${label}`)}
+                    className="tw-input tw-param-input"
+                    value={String(draft.model[key])}
+                    empty={!String(draft.model[key]).trim()}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setDraft((d) => ({
+                        ...d,
+                        model: { ...d.model, [key]: raw },
+                      }));
+                    }}
+                  />
+                ) : (
+                  <WizardNumberInput
+                    key={`${fieldEpoch}-${key}`}
+                    fieldId={`model.${key}`}
+                    fieldLabel={t(`wizard.${label}`)}
+                    className="tw-input tw-param-input"
+                    value={Number(draft.model[key])}
+                    onValue={(n) =>
+                      setDraft((d) => ({
+                        ...d,
+                        model: { ...d.model, [key]: n },
+                      }))
+                    }
+                  />
+                )}
                 <span className="tw-param-hint">{t(`wizard.${label}Hint`)}</span>
               </label>
             ))}
@@ -227,24 +254,22 @@ export function TrainWizardModelStep({
           <div className="tw-param-rows">
             {(
               [
-                ["early_stopping_patience", "earlyStop", "1"],
-                ["reduce_lr_patience", "reduceLrPatience", "1"],
+                ["early_stopping_patience", "earlyStop"],
+                ["reduce_lr_patience", "reduceLrPatience"],
               ] as const
-            ).map(([key, label, step]) => (
+            ).map(([key, label]) => (
               <label key={key} className="tw-param-row">
                 <span className="tw-param-label">{t(`wizard.${label}`)}</span>
-                <input
+                <WizardNumberInput
+                  key={`${fieldEpoch}-${key}`}
+                  fieldId={`model.${key}`}
+                  fieldLabel={t(`wizard.${label}`)}
                   className="tw-input tw-param-input"
-                  type="number"
-                  step={step}
                   value={draft.model[key]}
-                  onChange={(e) =>
+                  onValue={(n) =>
                     setDraft((d) => ({
                       ...d,
-                      model: {
-                        ...d.model,
-                        [key]: parseWizardNumber(e.target.value, d.model[key]),
-                      },
+                      model: { ...d.model, [key]: n },
                     }))
                   }
                 />
@@ -255,21 +280,16 @@ export function TrainWizardModelStep({
           <div className="tw-param-rows">
             <label className="tw-param-row">
               <span className="tw-param-label">{t("wizard.reduceLrFactor")}</span>
-              <input
+              <WizardNumberInput
+                key={`factor-${fieldEpoch}`}
+                fieldId="model.reduce_lr_factor"
+                fieldLabel={t("wizard.reduceLrFactor")}
                 className="tw-input tw-param-input"
-                type="number"
-                step="0.01"
                 value={draft.model.reduce_lr_factor}
-                onChange={(e) =>
+                onValue={(n) =>
                   setDraft((d) => ({
                     ...d,
-                    model: {
-                      ...d.model,
-                      reduce_lr_factor: parseWizardNumber(
-                        e.target.value,
-                        d.model.reduce_lr_factor,
-                      ),
-                    },
+                    model: { ...d.model, reduce_lr_factor: n },
                   }))
                 }
               />
@@ -277,9 +297,12 @@ export function TrainWizardModelStep({
             </label>
             <label className="tw-param-row">
               <span className="tw-param-label">{t("wizard.reduceLrMin")}</span>
-              <input
+              <WizardTextInput
+                fieldId="model.reduce_lr_min_learning_rate"
+                fieldLabel={t("wizard.reduceLrMin")}
                 className="tw-input tw-param-input"
                 value={draft.model.reduce_lr_min_learning_rate}
+                empty={!draft.model.reduce_lr_min_learning_rate.trim()}
                 onChange={(e) =>
                   setDraft((d) => ({
                     ...d,
@@ -350,17 +373,16 @@ export function TrainWizardModelStep({
           <div className="tw-param-rows">
             <label className="tw-param-row">
               <span className="tw-param-label">{t("wizard.seed")}</span>
-              <input
+              <WizardNumberInput
+                key={`seed-${fieldEpoch}`}
+                fieldId="model.seed"
+                fieldLabel={t("wizard.seed")}
                 className="tw-input tw-param-input"
-                type="number"
                 value={draft.model.seed}
-                onChange={(e) =>
+                onValue={(n) =>
                   setDraft((d) => ({
                     ...d,
-                    model: {
-                      ...d.model,
-                      seed: parseWizardNumber(e.target.value, d.model.seed),
-                    },
+                    model: { ...d.model, seed: n },
                   }))
                 }
               />
@@ -371,63 +393,51 @@ export function TrainWizardModelStep({
         <div className="tw-param-row tw-param-row-batches">
           <span className="tw-param-label">{t("wizard.batchesPerEpoch")}</span>
           <span className="tw-param-batches">
-            <input
+            <WizardNumberInput
+              key={`n-train-${fieldEpoch}`}
+              fieldId="model.n_batch_train"
+              fieldLabel={t("wizard.nBatchTrain")}
               className="tw-input tw-param-input"
-              type="number"
               aria-label={t("wizard.nBatchTrain")}
               value={draft.model.n_batch_train}
-              onChange={(e) =>
+              onValue={(n) =>
                 setDraft((d) => ({
                   ...d,
-                  model: {
-                    ...d.model,
-                    n_batch_train: parseWizardNumber(
-                      e.target.value,
-                      d.model.n_batch_train,
-                    ),
-                  },
+                  model: { ...d.model, n_batch_train: n },
                 }))
               }
             />
             <span className="tw-param-dash" aria-hidden>
               /
             </span>
-            <input
+            <WizardNumberInput
+              key={`n-val-${fieldEpoch}`}
+              fieldId="model.n_batch_val"
+              fieldLabel={t("wizard.nBatchVal")}
               className="tw-input tw-param-input"
-              type="number"
               aria-label={t("wizard.nBatchVal")}
               value={draft.model.n_batch_val}
-              onChange={(e) =>
+              onValue={(n) =>
                 setDraft((d) => ({
                   ...d,
-                  model: {
-                    ...d.model,
-                    n_batch_val: parseWizardNumber(
-                      e.target.value,
-                      d.model.n_batch_val,
-                    ),
-                  },
+                  model: { ...d.model, n_batch_val: n },
                 }))
               }
             />
             <span className="tw-param-dash" aria-hidden>
               /
             </span>
-            <input
+            <WizardNumberInput
+              key={`n-test-${fieldEpoch}`}
+              fieldId="model.n_batch_test"
+              fieldLabel={t("wizard.nBatchTest")}
               className="tw-input tw-param-input"
-              type="number"
               aria-label={t("wizard.nBatchTest")}
               value={draft.model.n_batch_test}
-              onChange={(e) =>
+              onValue={(n) =>
                 setDraft((d) => ({
                   ...d,
-                  model: {
-                    ...d.model,
-                    n_batch_test: parseWizardNumber(
-                      e.target.value,
-                      d.model.n_batch_test,
-                    ),
-                  },
+                  model: { ...d.model, n_batch_test: n },
                 }))
               }
             />
@@ -446,16 +456,15 @@ export function TrainWizardModelStep({
       </div>
 
     <p className="tw-estimate is-train">
-        {t("wizard.trainEstimate", {
-          h: trainEst.hours,
-          m: trainEst.minutes,
-          device: trainEstimateDeviceLabel(
-            computeDevice,
-            capabilities,
-            t,
-          ),
+      <span>
+        {trainEstimateSentence(t, estimateTrain(draft.model), {
+          ...trainBatchesThatFit(draft.model, trainSnippets),
+          epochs: Math.max(1, Math.floor(draft.model.epochs) || 1),
+          actual: trainEst,
+          perEpoch: trainPerEpochFloor(draft.model, trainSnippets),
         })}
-      </p>
+      </span>
+    </p>
     </div>
   );
 }

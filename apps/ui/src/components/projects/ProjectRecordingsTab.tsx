@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ProjectRecordingTable,
@@ -14,15 +15,10 @@ import {
   resampleNotes,
   type ProjectsPageMode,
 } from "../../lib/projectsStudio";
-import type { ProjectImportQueueState } from "../../lib/projectImportQueue";
-import {
-  IconAudioLarge,
-  IconCsvAutoSync,
-  IconCsvColumns,
-  IconPlus,
-  IconRefresh,
-} from "./ProjectsIcons";
-import { ProjectImportQueuePanel } from "./ProjectImportQueuePanel";
+import { ProjectRecordingsKeybar } from "./ProjectRecordingsKeybar";
+import { ProjectSelectAllCheckbox } from "./ProjectSelectAllCheckbox";
+import { ProjectStudioMetricsRow } from "./ProjectStudioMetrics";
+import { EmptyDropMark, IconAudioLarge, IconPlus } from "./ProjectsIcons";
 import { useWavDropZone } from "./useWavDropZone";
 
 type Props = {
@@ -38,11 +34,6 @@ type Props = {
   tableNeedsRefresh: boolean;
   /** Primary next-step action — soft-orange CTA hint. */
   guidedAction?: "sync_table" | "predict" | null;
-  importQueue?: ProjectImportQueueState | null;
-  onCancelImport?: () => void;
-  onDismissImport?: () => void;
-  onToggleColumns: () => void;
-  onToggleAutoSyncCsv: (enabled: boolean) => void;
   onToggleRow: (recording: string) => void;
   onSelectAll: () => void;
   onClearSelection: () => void;
@@ -51,6 +42,8 @@ type Props = {
   onImportWavPaths: (paths: string[]) => void;
   onDeleteSelected: () => void;
   onChannelChange: (recording: string, channel: number) => void;
+  /** Project facts rendered after the keybar, outside the capsule. */
+  metrics?: ReactNode;
 };
 
 const PILL_CLASS: Record<RecordingPredictStatus, string> = {
@@ -84,11 +77,6 @@ export function ProjectRecordingsTab({
   autoSyncCsv,
   tableNeedsRefresh,
   guidedAction = null,
-  importQueue = null,
-  onCancelImport,
-  onDismissImport,
-  onToggleColumns,
-  onToggleAutoSyncCsv,
   onToggleRow,
   onSelectAll,
   onClearSelection,
@@ -97,11 +85,13 @@ export function ProjectRecordingsTab({
   onImportWavPaths,
   onDeleteSelected,
   onChannelChange,
+  metrics = null,
 }: Props) {
   const { t, i18n } = useTranslation();
   const rows = table?.rows ?? [];
+  const refreshLocked = busy || !engineReady || autoSyncCsv;
   const guideRefresh =
-    !autoSyncCsv && (guidedAction === "sync_table" || tableNeedsRefresh);
+    !refreshLocked && (guidedAction === "sync_table" || tableNeedsRefresh);
   const extraColumns = showAllColumns && table
     ? table.columns.filter((c) => c !== "recording" && c !== "channel")
     : [];
@@ -112,8 +102,6 @@ export function ProjectRecordingsTab({
     enabled: dropEnabled,
     onDropPaths: onImportWavPaths,
   });
-  const wavQueue =
-    importQueue?.kind === "wav" ? importQueue : null;
 
   const refreshTitle = autoSyncCsv
     ? t("projects.studio.table.autoSyncCsvTip")
@@ -123,17 +111,19 @@ export function ProjectRecordingsTab({
         ? t("projects.studio.table.tableStale")
         : t("projects.studio.confirmRefresh.bodyUpdate");
 
-  const refreshButton = (
-    <button
-      type="button"
-      className={clsx("ps-btn", guideRefresh && "ps-btn-attention")}
-      onClick={onRefreshTable}
-      disabled={busy || !engineReady || autoSyncCsv}
-      title={refreshTitle}
-    >
-      <IconRefresh />
-      {t("projects.studio.actions.refreshTable")}
-    </button>
+  const keybar = (
+    <ProjectRecordingsKeybar
+      selectedCount={selected.size}
+      totalCount={rows.length}
+      busy={busy}
+      canModify={canModify}
+      refreshLocked={refreshLocked}
+      guideRefresh={guideRefresh}
+      refreshTitle={refreshTitle}
+      onAddWav={onAddWav}
+      onDeleteSelected={onDeleteSelected}
+      onRefreshTable={onRefreshTable}
+    />
   );
 
   if (loading && !table) {
@@ -142,14 +132,7 @@ export function ProjectRecordingsTab({
 
   if (mode === "empty" || rows.length === 0) {
     return (
-      <div className="space-y-3">
-        {wavQueue ? (
-          <ProjectImportQueuePanel
-            queue={wavQueue}
-            onCancel={onCancelImport}
-            onDismiss={onDismissImport}
-          />
-        ) : null}
+      <div className="ps-drop-fill">
         <div
           ref={zoneRef}
           className={clsx("ps-empty", dropActive && "is-drop-active")}
@@ -173,10 +156,13 @@ export function ProjectRecordingsTab({
               </button>
             </div>
           </div>
+          <EmptyDropMark />
         </div>
         {table?.table_exists ? (
           <p className="ps-footer">
-            <span>{t("projects.studio.table.rows", { count: table.row_count })}</span>
+            <span className="ps-footer-stat">
+              {t("projects.studio.table.rows", { count: table.row_count })}
+            </span>
           </p>
         ) : null}
       </div>
@@ -191,86 +177,24 @@ export function ProjectRecordingsTab({
       className={clsx("space-y-3 ps-recordings-drop", dropActive && "is-drop-active")}
       {...dropProps}
     >
-      {wavQueue ? (
-        <ProjectImportQueuePanel
-          queue={wavQueue}
-          onCancel={onCancelImport}
-          onDismiss={onDismissImport}
-        />
-      ) : null}
+      <ProjectStudioMetricsRow leading={keybar} metrics={metrics} />
+
       {!table?.table_exists && !tableNeedsRefresh ? null : staleRows || tableNeedsRefresh ? (
         <p className="ps-hint-bar is-warn">{t("projects.studio.table.tableStale")}</p>
       ) : null}
 
-      <div className="ps-toolbar">
-        <span>
-          {t("projects.studio.actions.selected", {
-            selected: selected.size,
-            total: rows.length,
-          })}
-        </span>
-        <button
-          type="button"
-          className="ps-btn ps-btn-sm"
-          onClick={allSelected ? onClearSelection : onSelectAll}
-        >
-          {allSelected
-            ? t("projects.studio.actions.clearSelection")
-            : t("projects.studio.actions.selectAll")}
-        </button>
-        <button
-          type="button"
-          className={clsx("ps-latch", showAllColumns && "is-on")}
-          aria-pressed={showAllColumns}
-          onClick={onToggleColumns}
-        >
-          <IconCsvColumns />
-          {t("projects.studio.table.showCsvColumns")}
-        </button>
-        <button
-          type="button"
-          className={clsx(
-            "ps-latch",
-            "ps-latch--lcd",
-            autoSyncCsv && "is-on",
-          )}
-          aria-pressed={autoSyncCsv}
-          disabled={busy}
-          title={t("projects.studio.table.autoSyncCsvTip")}
-          onClick={() => onToggleAutoSyncCsv(!autoSyncCsv)}
-        >
-          <IconCsvAutoSync />
-          {t("projects.studio.table.autoSyncCsv")}
-        </button>
-        <div className="ps-toolbar-actions">
-          {refreshButton}
-          <button
-            type="button"
-            className="ps-btn"
-            onClick={onAddWav}
-            disabled={busy || !canModify}
-            title={!canModify ? t("projects.recordingsRequireInit") : undefined}
-          >
-            <IconPlus />
-            {t("projects.studio.actions.addWav")}
-          </button>
-          <button
-            type="button"
-            className="ps-btn ps-btn-danger"
-            onClick={onDeleteSelected}
-            disabled={busy || !canModify || selected.size === 0}
-          >
-            {t("projects.studio.actions.delete")}
-          </button>
-        </div>
-      </div>
-
-      <div className="ps-table-wrap max-h-[min(26rem,50cqh)]">
-        <table className="ps-table">
+      <div className="ps-table-wrap is-fill">
+        <table className="ps-table ps-table-recordings">
           <thead>
             <tr>
-              <th className="w-8">
-                <span className="sr-only">{t("projects.studio.table.select")}</span>
+              <th className="ps-col-select">
+                <ProjectSelectAllCheckbox
+                  allSelected={allSelected}
+                  someSelected={selected.size > 0}
+                  label={t("projects.studio.actions.selectAll")}
+                  onSelectAll={onSelectAll}
+                  onClearSelection={onClearSelection}
+                />
               </th>
               <th>{t("projects.studio.table.file")}</th>
               <th className="is-center">{t("projects.studio.table.channel")}</th>
@@ -296,7 +220,7 @@ export function ProjectRecordingsTab({
                   className={clsx(isSel && "is-selected")}
                   onClick={() => onToggleRow(row.recording)}
                 >
-                  <td onClick={(e) => e.stopPropagation()}>
+                  <td className="ps-col-select" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       checked={isSel}
@@ -364,15 +288,19 @@ export function ProjectRecordingsTab({
 
       <div className="ps-footer">
         {table?.updated_at ? (
-          <span>
+          <span className="ps-footer-stat">
             {t("projects.studio.table.updated", {
               date: formatShortDateTime(table.updated_at, i18n.language),
             })}
           </span>
         ) : null}
-        <span>{t("projects.studio.table.rows", { count: table?.row_count ?? rows.length })}</span>
+        <span className="ps-footer-stat">
+          {t("projects.studio.table.rows", { count: table?.row_count ?? rows.length })}
+        </span>
         {table ? (
-          <span>{t("projects.studio.table.baseChannel", { channel: table.default_channel })}</span>
+          <span className="ps-footer-stat">
+            {t("projects.studio.table.baseChannel", { channel: table.default_channel })}
+          </span>
         ) : null}
         {notes.length > 0 ? (
           <span className="ps-footer-right ps-text-warn">

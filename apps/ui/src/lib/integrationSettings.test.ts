@@ -27,14 +27,12 @@ describe("integration settings", () => {
     setLiveLogVerbosity(2);
   });
 
-  it("keeps full-file spectrogram warm unless the long-WAV toggle is on", () => {
-    expect(shouldWarmFullSpectrogram(3 * 3600, false)).toBe(true);
-    expect(shouldWarmFullSpectrogram(30, false)).toBe(true);
-    expect(shouldWarmFullSpectrogram(LARGE_WAV_FULL_STFT_MAX_SEC, true)).toBe(
-      true,
+  it("prefetches a full spectrogram only up to 20 minutes", () => {
+    expect(shouldWarmFullSpectrogram(30)).toBe(true);
+    expect(shouldWarmFullSpectrogram(LARGE_WAV_FULL_STFT_MAX_SEC)).toBe(true);
+    expect(shouldWarmFullSpectrogram(LARGE_WAV_FULL_STFT_MAX_SEC + 1)).toBe(
+      false,
     );
-    expect(
-      shouldWarmFullSpectrogram(LARGE_WAV_FULL_STFT_MAX_SEC + 1, true),
-    ).toBe(false);
+    expect(shouldWarmFullSpectrogram(3 * 3600)).toBe(false);
   });
 });

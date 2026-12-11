@@ -3,6 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobRecord } from "../api/jobs";
 import { renderWithProviders } from "../test/render";
 import { resetWorkspace, saveWorkspace } from "../workspace/storage";
+import type { ResultsSummaryResponse } from "../api/results";
+import {
+  clearResultsSnapshotsForTests,
+  readResultsSnapshot,
+  rememberResultsSnapshot,
+  resultsSnapshotKey,
+} from "../lib/resultsSummaryCache";
 import { JobsListProvider, useJobsListContext } from "./JobsListContext";
 
 const fetchJobs = vi.hoisted(() => vi.fn());
@@ -19,17 +26,44 @@ vi.mock("../hooks/useJobsProgressStream", () => ({
   useJobsProgressStream: () => undefined,
 }));
 
-function job(id: string, projectDir: string, createdAt: number): JobRecord {
+function job(
+  id: string,
+  projectDir: string,
+  createdAt: number,
+  status: JobRecord["status"] = "completed",
+): JobRecord {
   return {
     id,
     command: "predict",
     params: { project_dir: projectDir },
-    status: "completed",
+    status,
     created_at: createdAt,
     updated_at: createdAt,
     log: [],
     result: null,
     error: null,
+  };
+}
+
+function emptySummary(): ResultsSummaryResponse {
+  return {
+    source: "predicted",
+    scan_dir: "/proj/a",
+    files_total: 0,
+    files_ok: 0,
+    files_failed: 0,
+    truncated: false,
+    summary: {
+      detection_count: 1,
+      recording_count: 1,
+      duration_sec: 1,
+      mean_p: 0.5,
+      models: [],
+      thresholds: [],
+    },
+    classes: [],
+    recordings: [],
+    rows: [],
   };
 }
 
@@ -71,6 +105,7 @@ describe("jobs list follows the active project", () => {
     fetchJobs.mockReset();
     pendingInsert.current = null;
     resetWorkspace();
+    clearResultsSnapshotsForTests();
   });
 
   it("loads only the active project and ignores another project's live insert", async () => {
@@ -144,6 +179,28 @@ describe("jobs list follows the active project", () => {
     await settle();
     expect(fetchJobs.mock.calls.length).toBeGreaterThan(callsAfterHydrate);
     expect(container.querySelector("[data-loading]")?.textContent).toBe("0");
+    unmount();
+  });
+
+  it("drops the Results snapshot when recognition finishes, not on the first list", async () => {
+    const key = resultsSnapshotKey("a", "/proj/a", "predicted");
+    rememberResultsSnapshot(key, emptySummary());
+    fetchJobs.mockResolvedValue([job("run", "/proj/a", 10, "running")]);
+    saveWorkspace({ activeProjectId: "a", projectDir: "/proj/a" });
+    const { container, unmount } = renderWithProviders(
+      <JobsListProvider pollMs={60_000}>
+        <Probe />
+      </JobsListProvider>,
+    );
+    await settle();
+    expect(readResultsSnapshot(key)).toBeDefined();
+
+    pendingInsert.current = job("run", "/proj/a", 10, "completed");
+    await act(async () => {
+      container.querySelector("button")?.click();
+    });
+    await settle();
+    expect(readResultsSnapshot(key)).toBeUndefined();
     unmount();
   });
 });

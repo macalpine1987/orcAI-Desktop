@@ -1,14 +1,20 @@
 import type { LabDockProgressModel } from "../../hooks/useLabDockProgress";
 import { JobProgressBar } from "../JobProgressBar";
 
-/** Progress bar + files/%/duration for collapsed strip or expanded header. */
+/**
+ * Collapsed strip: bar plus files, percent and duration.
+ * Expanded header: the task and the bar. Percent stays in Tasks.
+ */
 export function LabDockProgressCluster({
   model,
   showStatusText = false,
+  showMetrics = true,
 }: {
   model: LabDockProgressModel;
   /** When true, render statusText before the bar (expanded header). */
   showStatusText?: boolean;
+  /** Files, percent and duration. The collapsed strip keeps them. */
+  showMetrics?: boolean;
 }) {
   const {
     statusJob,
@@ -42,13 +48,13 @@ export function LabDockProgressCluster({
             forceIndeterminate={forceIndeterminate}
             accent={accentBatch ? "batch" : undefined}
           />
-          {filesLabel ? (
+          {showMetrics && filesLabel ? (
             <span className="lab-dock-status-files">{filesLabel}</span>
           ) : null}
-          {pctLabel ? (
+          {showMetrics && pctLabel ? (
             <span className="lab-dock-status-pct">{pctLabel}</span>
           ) : null}
-          {durationLabel ? (
+          {showMetrics && durationLabel ? (
             <span className="lab-dock-status-duration">{durationLabel}</span>
           ) : null}
         </>

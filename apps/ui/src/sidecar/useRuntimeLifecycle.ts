@@ -57,7 +57,7 @@ export type RuntimeLifecycleOptions = {
 /**
  * Manual startAll / stopAll, engine start/stop, compute-device restart,
  * opt-in runtimeAutostart, and main-window close policy (hide vs stop_and_close).
- * See docs/RUNTIME_CONTRACT.md.
+ * Hiding the window does not stop the runtime.
  */
 export function useRuntimeLifecycle(options: RuntimeLifecycleOptions): {
   startAll: () => Promise<void>;
@@ -92,6 +92,8 @@ export function useRuntimeLifecycle(options: RuntimeLifecycleOptions): {
     capabilitiesCacheRef,
     prevEngineRef,
   } = options;
+  const computeDeviceRef = useRef(computeDevice);
+  computeDeviceRef.current = computeDevice;
 
   const startEngineService = useCallback(
     async (deviceOverride?: ComputeDevice) => {
@@ -104,7 +106,7 @@ export function useRuntimeLifecycle(options: RuntimeLifecycleOptions): {
       }
       setEnginePhase("starting");
       try {
-        const device = deviceOverride ?? computeDevice;
+        const device = deviceOverride ?? computeDeviceRef.current;
         // Host HTTP in Tauri — same path as startAll (WKWebView fetch races cold ports).
         await startEngineViaHost(device);
         await refresh();
@@ -114,7 +116,7 @@ export function useRuntimeLifecycle(options: RuntimeLifecycleOptions): {
         throw err;
       }
     },
-    [computeDevice, onlineRef, refresh, setEnginePhase, setLastError],
+    [onlineRef, refresh, setEnginePhase, setLastError],
   );
 
   const stopEngineService = useCallback(async () => {
@@ -241,7 +243,7 @@ export function useRuntimeLifecycle(options: RuntimeLifecycleOptions): {
     ],
   );
 
-  /** Home Start — see docs/RUNTIME_CONTRACT.md (manual startAll; hide ≠ stop). */
+  /** Home Start — manual startAll; hide does not stop the runtime. */
   const startAll = useCallback(async () => {
     setLastError(null);
     userStartedRuntimeRef.current = true;
@@ -302,7 +304,7 @@ export function useRuntimeLifecycle(options: RuntimeLifecycleOptions): {
         enginePhaseRef.current = "starting";
         // Host-side HTTP: WKWebView fetch to ephemeral localhost ports was
         // leaving the engine idle after Sidecar came up.
-        await invokeSidecarEngineStart(computeDevice);
+        await invokeSidecarEngineStart(computeDeviceRef.current);
         await refresh();
         if (engineRef.current !== "ready") {
           await waitUntil(async () => {
@@ -337,7 +339,6 @@ export function useRuntimeLifecycle(options: RuntimeLifecycleOptions): {
   }, [
     applySidecarPort,
     capabilitiesCacheRef,
-    computeDevice,
     enginePhaseRef,
     engineRef,
     loadCapabilities,

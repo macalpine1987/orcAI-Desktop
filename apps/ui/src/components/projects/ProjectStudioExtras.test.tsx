@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { act, useEffect, type DragEvent as ReactDragEvent } from "react";
 import type {
@@ -247,6 +248,11 @@ describe("ProjectParametersTab · m25", () => {
     expect(save?.disabled).toBe(true);
     expect(cancel?.disabled).toBe(true);
     expect(exp?.disabled).toBe(false);
+    const css = readFileSync(new URL("../../styles/projects-studio.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.ps-params-actions \.ps-btn\s*\{[^}]*border-radius:\s*999px/s);
+    expect(css).toMatch(
+      /\.ps-project-tabpanel > \.ps-params > \.ps-params-editor\s*\{[^}]*flex:\s*1 1 0/s,
+    );
 
     await act(async () => {
       exp!.click();
@@ -458,7 +464,6 @@ describe("Project drop zones · WAV / TXT hooks", () => {
         onAddAnnotations={vi.fn()}
         onImportPaths={vi.fn()}
         onDeleteAnnotations={vi.fn()}
-        onOpenAnnotationsFolder={vi.fn()}
       />,
     );
     expect(ann.container.querySelector(".ps-empty")).toBeTruthy();

@@ -14,6 +14,7 @@ from orcai_desktop_sidecar.adapters.models import (
 from orcai_desktop_sidecar.model_studio_list import (
     _SPECTRO_COMPARE_KEYS,
     _best_val_mba,
+    monitor_snapshot,
     _dir_size_bytes,
     _list_catalog_files,
     _load_parameter,
@@ -181,6 +182,7 @@ def get_model_detail(
         "calls": calls,
         "class_count": len(calls),
         "val_mba": _best_val_mba(model_dir),
+        **monitor_snapshot(model_dir),
         "size_bytes": _dir_size_bytes(model_dir),
         "trained_at": _trained_at_iso(model_dir, kind),
         "files": _list_catalog_files(model_dir),

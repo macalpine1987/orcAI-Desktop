@@ -9,15 +9,18 @@ import {
   RefreshTableDialog,
 } from "../components/projects/ProjectDialogs";
 import { ProjectHeaderCard } from "../components/projects/ProjectHeaderCard";
+import { ProjectStudioMetrics } from "../components/projects/ProjectStudioMetrics";
 import { ProjectParametersTab } from "../components/projects/ProjectParametersTab";
-import { ProjectReadinessPanel } from "../components/projects/ProjectReadinessPanel";
+import { ProjectNextSteps, ProjectReadinessPanel } from "../components/projects/ProjectReadinessPanel";
 import { ProjectRecordingsTab } from "../components/projects/ProjectRecordingsTab";
+import { ProjectCsvToggles } from "../components/projects/ProjectCsvToggles";
 import { ProjectTabs } from "../components/projects/ProjectTabs";
-import { IconSearch, IconTrain } from "../components/projects/ProjectsIcons";
+import { IconFolderLines, IconSearch, IconStepList, IconTrain } from "../components/projects/ProjectsIcons";
 import { ProjectListModal } from "../components/projects/ProjectListModal";
 import { ProjectsActionsBar } from "../components/projects/ProjectsActionsBar";
 import { ProjectNoSelectionEmpty } from "../components/projects/ProjectNoSelectionEmpty";
 import { useProjectsPageModel } from "../hooks/useProjectsPageModel";
+import { navNeedsRecordingRow } from "../layout/navigation";
 import { formatProjectError } from "../lib/projectErrors";
 import { revealInFileManager } from "../platform/shell";
 import { applyActiveProject } from "../workspace/project";
@@ -31,18 +34,27 @@ export function ProjectsPage() {
     showAllColumns, setShowAllColumns, selectedRows, refreshOpen, setRefreshOpen,
     deleteFilesOpen, setDeleteFilesOpen, deleteProjectOpen, setDeleteProjectOpen,
     listOpen, setListOpen, deleteTarget, setDeleteTarget, error, setError,
-    busy, focus, visibleTabs, guidedAction, guidedTab, wavCount, mode,
+    busy, focus, visibleTabs, nextSteps, guidedAction, guidedTab, wavCount, mode,
     isActive, canModify, autoSyncCsv, tableNeedsRefresh, predictBlocked, onConfirmRefresh,
     view, wizardFocus, setWizardFocus, wizardName, wizardParent, wizardPhase,
     wizardError, openWizard, cancelWizard, onWizardPickParent,
     onWizardNext, onWizardDisplayName, selectProject, onOpenFolder, onOpenExisting,
     onChangeFocus, onDeleteProject, onInit, onAddWav, onAddAnnotations, onDeleteAnnotations,
-    onConfirmDeleteFiles, onChannelChange, toggleRow, importQueue, cancelImportQueue,
-    dismissImportQueue, onToggleAutoSyncCsv, onPredict,
+    onConfirmDeleteFiles, onChannelChange, toggleRow, onToggleAutoSyncCsv, onPredict,
     trainWizardBlocked, onOpenTraining, onNextStep, onValidateParameters, onSaveParameters,
     onExportParameters, subtitle, tabCounts,
     importWavPaths, importAnnotationPaths, refreshList, setSelectedRows,
   } = m;
+
+  const studioMetrics = detail ? (
+    <ProjectStudioMetrics
+      wavCountFallback={detail.wav_count}
+      summary={summary}
+      table={table}
+      focus={focus}
+      artifactCount={artifacts ? artifacts.present_count : null}
+    />
+  ) : null;
 
   return (
     <div className="projects-studio projects-page">
@@ -94,6 +106,8 @@ export function ProjectsPage() {
                   busy={busy}
                   onCreate={openWizard}
                   onOpenFolder={onOpenFolder}
+                  engineReady={engineReady}
+                  onSwitchProject={() => void onOpenExisting()}
                   onOpenProjectList={() => {
                     void refreshList().catch((err) =>
                       setError(formatProjectError(err, t)),
@@ -146,7 +160,6 @@ export function ProjectsPage() {
                   <ProjectHeaderCard
                     project={detail}
                     summary={summary}
-                    table={table}
                     focus={focus}
                     isActive={isActive}
                     busy={busy}
@@ -165,9 +178,6 @@ export function ProjectsPage() {
                       focus={focus}
                       loading={summaryLoading}
                       online={sidecarOnline}
-                      showNextSteps={showNextSteps}
-                      onToggleNextSteps={() => setShowNextSteps((v) => !v)}
-                      onNextStep={onNextStep}
                     />
 
                     <ProjectTabs
@@ -176,8 +186,43 @@ export function ProjectsPage() {
                       guidedTab={guidedTab}
                       counts={tabCounts}
                       onChange={setTab}
+                      capsuleEnd={
+                        nextSteps.length > 0 ? (
+                          <button
+                            type="button"
+                            className={clsx("ps-tabs-steps", showNextSteps && "is-on")}
+                            aria-pressed={showNextSteps}
+                            aria-expanded={showNextSteps}
+                            aria-controls="projects-next-steps"
+                            aria-label={
+                              showNextSteps
+                                ? t("projects.studio.readiness.hideNext")
+                                : t("projects.studio.readiness.showNext")
+                            }
+                            onClick={() => setShowNextSteps((v) => !v)}
+                          >
+                            <IconStepList />
+                          </button>
+                        ) : null
+                      }
+                      tools={
+                        tab === "recordings" ? (
+                          <ProjectCsvToggles
+                            showAllColumns={showAllColumns}
+                            autoSyncCsv={autoSyncCsv}
+                            busy={busy}
+                            alignEnd={mode === "empty"}
+                            onToggleColumns={() => setShowAllColumns((v) => !v)}
+                            onToggleAutoSyncCsv={(enabled) => void onToggleAutoSyncCsv(enabled)}
+                          />
+                        ) : null
+                      }
                       trailing={
-                        tab === "recordings" &&
+                        tab === "artifacts" ||
+                        tab === "parameters" ||
+                        tab === "annotations" ? (
+                          studioMetrics
+                        ) : tab === "recordings" &&
                         (mode === "field" || mode === "full") ? (
                           <button
                             type="button"
@@ -188,43 +233,55 @@ export function ProjectsPage() {
                                 : "ps-btn-primary",
                             )}
                             onClick={() => void onPredict()}
-                            disabled={busy || wavCount === 0 || predictBlocked}
+                            disabled={
+                              busy ||
+                              wavCount === 0 ||
+                              predictBlocked ||
+                              !detail?.initialized ||
+                              navNeedsRecordingRow(
+                                summary?.readiness_lines.recordings.table_rows,
+                              )
+                            }
                             title={
-                              predictBlocked
-                                ? t("projects.studio.table.predictBlockedStale")
-                                : selectedRows.size > 0
-                                  ? t("projects.openInPredictSelection")
-                                  : t("projects.openInPredictAllWavs")
+                              !detail?.initialized
+                                ? t("app.navRequiresProjectInit")
+                                : navNeedsRecordingRow(
+                                      summary?.readiness_lines.recordings
+                                        .table_rows,
+                                    )
+                                  ? t("app.navRequiresRecordingRow")
+                                  : predictBlocked
+                                    ? t(
+                                        "projects.studio.table.predictBlockedStale",
+                                      )
+                                    : selectedRows.size > 0
+                                      ? t("projects.openInPredictSelection")
+                                      : t("projects.openInPredictAllWavs")
                             }
                           >
                             <IconSearch />
                             {t("projects.studio.actions.predict")}
                           </button>
-                        ) : (mode === "lab" || mode === "full") &&
-                          tab === "annotations" ? (
-                          <button
-                            type="button"
-                            className={clsx(
-                              "ps-btn",
-                              guidedAction === "train" && !trainWizardBlocked
-                                ? "ps-btn-attention"
-                                : "ps-btn-primary",
-                            )}
-                            onClick={onOpenTraining}
-                            disabled={busy || trainWizardBlocked}
-                          >
-                            <IconTrain />
-                            {t("projects.studio.actions.trainWizard")}
-                          </button>
                         ) : null
                       }
                     />
+
+                    {showNextSteps ? (
+                      <ProjectNextSteps
+                        summary={summary}
+                        focus={focus}
+                        onNextStep={onNextStep}
+                      />
+                    ) : null}
 
                     <div
                       role="tabpanel"
                       id={`projects-panel-${tab}`}
                       aria-labelledby={`projects-tab-${tab}`}
-                      className="ps-project-tabpanel"
+                      className={clsx(
+                        "ps-project-tabpanel",
+                        tab === "annotations" && "is-annotations",
+                      )}
                     >
                       {tab === "recordings" ? (
                         <ProjectRecordingsTab
@@ -243,8 +300,6 @@ export function ProjectsPage() {
                               ? (guidedAction as "sync_table" | "predict")
                               : null
                           }
-                          onToggleColumns={() => setShowAllColumns((v) => !v)}
-                          onToggleAutoSyncCsv={(enabled) => void onToggleAutoSyncCsv(enabled)}
                           onToggleRow={toggleRow}
                           onSelectAll={() =>
                             setSelectedRows(new Set((table?.rows ?? []).map((r) => r.recording)))
@@ -253,13 +308,11 @@ export function ProjectsPage() {
                           onRefreshTable={() => setRefreshOpen(true)}
                           onAddWav={() => void onAddWav()}
                           onImportWavPaths={(paths) => void importWavPaths(paths)}
-                          importQueue={importQueue}
-                          onCancelImport={cancelImportQueue}
-                          onDismissImport={dismissImportQueue}
                           onDeleteSelected={() => setDeleteFilesOpen(true)}
                           onChannelChange={(recording, channel) =>
                             void onChannelChange(recording, channel)
                           }
+                          metrics={studioMetrics}
                         />
                       ) : null}
                       {tab === "annotations" ? (
@@ -269,16 +322,62 @@ export function ProjectsPage() {
                           mode={mode}
                           busy={busy}
                           canModify={canModify}
-                          importQueue={importQueue}
-                          onCancelImport={cancelImportQueue}
-                          onDismissImport={dismissImportQueue}
                           onAddAnnotations={() => void onAddAnnotations()}
                           onImportPaths={(paths) => void importAnnotationPaths(paths)}
                           onDeleteAnnotations={(names) => void onDeleteAnnotations(names)}
-                          onOpenAnnotationsFolder={() => {
-                            const dir = annotations?.annotations_dir;
-                            if (dir) void revealInFileManager(dir);
-                          }}
+                          actions={
+                            annotations?.annotations_dir ||
+                            mode === "lab" ||
+                            mode === "full" ? (
+                              <>
+                                {annotations?.annotations_dir ? (
+                                  <button
+                                    type="button"
+                                    className="ps-btn"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      const dir = annotations.annotations_dir;
+                                      if (dir) void revealInFileManager(dir);
+                                    }}
+                                  >
+                                    <IconFolderLines />
+                                    {t("projects.studio.annotations.openFolder")}
+                                  </button>
+                                ) : null}
+                                {mode === "lab" || mode === "full" ? (
+                                  <button
+                                    type="button"
+                                    className={clsx(
+                                      "ps-btn",
+                                      guidedAction === "train" && !trainWizardBlocked
+                                        ? "ps-btn-attention"
+                                        : "ps-btn-primary",
+                                    )}
+                                    onClick={onOpenTraining}
+                                    disabled={
+                                      busy ||
+                                      trainWizardBlocked ||
+                                      navNeedsRecordingRow(
+                                        summary?.readiness_lines.recordings
+                                          .table_rows,
+                                      )
+                                    }
+                                    title={
+                                      navNeedsRecordingRow(
+                                        summary?.readiness_lines.recordings
+                                          .table_rows,
+                                      )
+                                        ? t("app.navRequiresRecordingRow")
+                                        : undefined
+                                    }
+                                  >
+                                    <IconTrain />
+                                    {t("projects.studio.actions.trainWizard")}
+                                  </button>
+                                ) : null}
+                              </>
+                            ) : null
+                          }
                         />
                       ) : null}
                       {tab === "artifacts" ? (

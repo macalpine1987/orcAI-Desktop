@@ -1,4 +1,4 @@
-import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { TFunction } from "i18next";
 import type { JobRecord } from "../api/jobs";
 import type {
@@ -19,6 +19,10 @@ import type { WizardPhase } from "../components/projects/ProjectCreateWizard";
 import type { ProjectsTabId } from "../lib/projectsStudio";
 import { applyActiveProject } from "../workspace/project";
 import { getProjectStudioSnapshot } from "./useProjectStudioLoaders";
+import {
+  PROJECT_PARAMETERS_SAVED_EVENT,
+  type ProjectParametersSavedDetail,
+} from "../lib/projectParametersEvents";
 
 type ProjectsView = "studio" | "wizard";
 
@@ -41,6 +45,7 @@ type Args = {
   setAnnotations: Dispatch<SetStateAction<ProjectAnnotations | null>>;
   setArtifacts: Dispatch<SetStateAction<ProjectArtifacts | null>>;
   setParameters: Dispatch<SetStateAction<ProjectParameters | null>>;
+  setParametersLoading: Dispatch<SetStateAction<boolean>>;
   loadDetail: (id: string) => Promise<unknown>;
   loadTable: (id: string) => Promise<void>;
   loadArtifacts: (id: string) => Promise<void>;
@@ -52,10 +57,8 @@ type Args = {
   ) => Promise<void>;
   annotations: ProjectAnnotations | null;
   annotationsLoading: boolean;
-  parameters: ProjectParameters | null;
-  parametersLoading: boolean;
   loadAnnotations: (id: string) => Promise<void>;
-  loadParameters: (id: string) => Promise<void>;
+  loadParameters: (id: string, opts?: { silent?: boolean }) => Promise<void>;
   activeJob: JobRecord | null;
   setActiveJob: Dispatch<SetStateAction<JobRecord | null>>;
   handledJobIdRef: MutableRefObject<string | null>;
@@ -86,6 +89,7 @@ export function useProjectStudioLifecycle(args: Args) {
     setAnnotations,
     setArtifacts,
     setParameters,
+    setParametersLoading,
     loadDetail,
     loadTable,
     loadArtifacts,
@@ -94,8 +98,6 @@ export function useProjectStudioLifecycle(args: Args) {
     refreshProjectData,
     annotations,
     annotationsLoading,
-    parameters,
-    parametersLoading,
     loadAnnotations,
     loadParameters,
     activeJob,
@@ -106,6 +108,14 @@ export function useProjectStudioLifecycle(args: Args) {
     setWizardError,
     setView,
   } = args;
+
+  // Header and the project list both write the active project. Follow that id
+  // so the open studio is the project the user just chose, not the previous one.
+  useEffect(() => {
+    if (!workspaceActiveProjectId) return;
+    if (workspaceActiveProjectId === selectedId) return;
+    setSelectedId(workspaceActiveProjectId);
+  }, [workspaceActiveProjectId, selectedId, setSelectedId]);
 
   // Keep shell model-frame rule in sync with summary focus (incl. inferred).
   // When summary lags a focus PATCH, do not push the stale summary focus into
@@ -138,7 +148,6 @@ export function useProjectStudioLifecycle(args: Args) {
     setTable(snap?.table ?? null);
     setAnnotations(snap?.annotations ?? null);
     setArtifacts(snap?.artifacts ?? null);
-    setParameters(snap?.parameters ?? null);
     if (!selectedId || !sidecarOnline) return;
     let cancelled = false;
     const guard = <T,>(p: Promise<T>) =>
@@ -168,7 +177,6 @@ export function useProjectStudioLifecycle(args: Args) {
     setTable,
     setAnnotations,
     setArtifacts,
-    setParameters,
     setError,
   ]);
 
@@ -210,14 +218,6 @@ export function useProjectStudioLifecycle(args: Args) {
         }
         setError(formatProjectError(err, t));
       });
-    } else if (tab === "parameters" && !parameters && !parametersLoading) {
-      void loadParameters(selectedId).catch((err) => {
-        if (isProjectNotFoundError(err)) {
-          clearGoneProject(selectedId);
-          return;
-        }
-        setError(formatProjectError(err, t));
-      });
     }
   }, [
     tab,
@@ -225,14 +225,54 @@ export function useProjectStudioLifecycle(args: Args) {
     sidecarOnline,
     annotations,
     annotationsLoading,
-    parameters,
-    parametersLoading,
     loadAnnotations,
-    loadParameters,
     clearGoneProject,
     t,
     setError,
   ]);
+
+  // Parameters are one file shared with the train wizard. Re-read on every
+  // visit so a wizard save is not shown from the studio cache. Unsaved typing
+  // is kept by the editor; this only replaces a clean buffer.
+  useLayoutEffect(() => {
+    if (!selectedId || !sidecarOnline || tab !== "parameters") return;
+    setParameters(null);
+    setParametersLoading(true);
+    void loadParameters(selectedId).catch((err) => {
+      if (isProjectNotFoundError(err)) {
+        clearGoneProject(selectedId);
+        return;
+      }
+      setError(formatProjectError(err, t));
+    });
+  }, [
+    tab,
+    selectedId,
+    sidecarOnline,
+    loadParameters,
+    setParameters,
+    setParametersLoading,
+    clearGoneProject,
+    t,
+    setError,
+  ]);
+
+  useEffect(() => {
+    if (!selectedId || !sidecarOnline) return;
+    const onSaved = (ev: Event) => {
+      const detail = (ev as CustomEvent<ProjectParametersSavedDetail>).detail;
+      if (detail?.projectId !== selectedId) return;
+      void loadParameters(selectedId, { silent: true }).catch((err) => {
+        if (isProjectNotFoundError(err)) {
+          clearGoneProject(selectedId);
+          return;
+        }
+        setError(formatProjectError(err, t));
+      });
+    };
+    window.addEventListener(PROJECT_PARAMETERS_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(PROJECT_PARAMETERS_SAVED_EVENT, onSaved);
+  }, [selectedId, sidecarOnline, loadParameters, clearGoneProject, t, setError]);
 
   // Terminal init job.
   useEffect(() => {

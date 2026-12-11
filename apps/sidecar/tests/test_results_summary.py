@@ -15,6 +15,7 @@ from orcai_desktop_sidecar.adapters.results_summary import (
     is_filtered_label_name,
     is_predicted_label_name,
     parse_label_filename,
+    results_source_presence,
     rows_to_audacity_text,
     rows_to_csv,
 )
@@ -293,7 +294,7 @@ class TestThresholdsFromJobs(unittest.TestCase):
                 self.assertEqual(_thresholds_from_jobs(str(other)), [0.8])
                 self.assertEqual(_thresholds_from_jobs(str(fresh)), [])
 
-    def test_resolve_falls_back_to_default_when_predicted_hits_lack_jobs(self) -> None:
+    def test_resolve_leaves_threshold_empty_when_predicted_hits_lack_jobs(self) -> None:
         from orcai_desktop_sidecar.adapters.results_summary import (
             resolve_results_thresholds,
         )
@@ -308,7 +309,7 @@ class TestThresholdsFromJobs(unittest.TestCase):
                     resolve_results_thresholds(
                         str(root), source="predicted", detection_count=12
                     ),
-                    [0.5],
+                    [],
                 )
                 self.assertEqual(
                     resolve_results_thresholds(
@@ -343,6 +344,18 @@ class TestThresholdsFromJobs(unittest.TestCase):
                     "/proj", source="predicted", detection_count=99
                 ),
                 [0.8],
+            )
+            self.assertEqual(
+                resolve_results_thresholds(
+                    "/proj", source="filtered", detection_count=99
+                ),
+                [],
+            )
+            self.assertEqual(
+                resolve_results_thresholds(
+                    "/proj", source="annotations", detection_count=99
+                ),
+                [],
             )
 
 
@@ -382,6 +395,51 @@ class TestExportHelpers(unittest.TestCase):
         self.assertEqual(first[2], "WHISTLE")
         self.assertAlmostEqual(float(first[0]), 1.25)
         self.assertAlmostEqual(float(first[1]), 2.5)
+
+
+class TestResultsSourcePresence(unittest.TestCase):
+    def test_empty_project_has_no_results_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            flags = results_source_presence(tmp)
+        self.assertEqual(
+            flags,
+            {"predicted": False, "filtered": False, "annotations": False},
+        )
+
+    def test_predicted_only_does_not_count_as_filtered_or_annotations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "recordings").mkdir()
+            (root / "recordings" / "clip_c1_orcai-isl-v1_predicted.txt").write_text(
+                "x\n", encoding="utf-8"
+            )
+            (root / "annotations").mkdir()
+            (root / "annotations" / "nested").mkdir()
+            (root / "annotations" / "nested" / "clip.txt").write_text(
+                "x\n", encoding="utf-8"
+            )
+            flags = results_source_presence(root)
+        self.assertEqual(
+            flags,
+            {"predicted": True, "filtered": False, "annotations": False},
+        )
+
+    def test_filtered_and_top_level_annotation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "clip_c1_orcai-isl-v1_predicted_filtered.txt").write_text(
+                "x\n", encoding="utf-8"
+            )
+            ann = root / "annotations"
+            ann.mkdir()
+            (ann / "clip.txt").write_text("x\n", encoding="utf-8")
+            (ann / "clip_c1_orcai-isl-v1_predicted.txt").write_text(
+                "x\n", encoding="utf-8"
+            )
+            flags = results_source_presence(root)
+        self.assertTrue(flags["filtered"])
+        self.assertTrue(flags["annotations"])
+        self.assertTrue(flags["predicted"])
 
 
 if __name__ == "__main__":

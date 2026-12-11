@@ -37,7 +37,7 @@ source "${VENV}/bin/activate"
 
 pip install --upgrade pip wheel
 
-ORCAI_REF="${ORCAI_GIT_REF:-v3.0.4}"
+ORCAI_REF="${ORCAI_GIT_REF:-v3.0.5}"
 
 install_sidecar() {
   pip install "${SIDECAR}"

@@ -30,7 +30,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 10px 12px 0;
+  padding: var(--m16-pad-main, 10px) var(--m16-pad-main, 10px) 0;
 }
 
 .tw-header-actions {
@@ -46,7 +46,7 @@
   gap: 10px;
   min-height: 0;
   flex: 1 1 0;
-  padding: 8px 12px;
+  padding: 8px var(--m16-pad-main, 10px);
   overflow: hidden;
 }
 
@@ -315,8 +315,25 @@
 .tw-path-input {
   flex: 1 1 auto;
   min-width: 0;
+  height: var(--ctrl-h, 2rem);
+  min-height: var(--ctrl-h, 2rem);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.75rem;
+}
+
+.tw-path-input[readonly] {
+  cursor: default;
+}
+
+.tw-path-controls > .settings-path-btn {
+  flex: 0 0 auto;
+  height: var(--ctrl-h, 2rem);
+  min-height: var(--ctrl-h, 2rem);
+}
+
+.tw-path-controls > .settings-path-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .tw-path-row .tw-path-hint {
@@ -340,6 +357,11 @@
   background: #121314;
   color: inherit;
   font-size: 0.8rem;
+}
+
+.tw-input.is-invalid {
+  border-color: #e05252;
+  box-shadow: inset 0 0 0 1px #e05252;
 }
 
 .tw-grid-2 {
@@ -1017,6 +1039,15 @@
 
 .tw-model .tw-estimate {
   margin-top: 0.35rem;
+  align-items: flex-start;
+}
+
+.tw-model .tw-estimate::before {
+  margin-top: 0.12rem;
+}
+
+.tw-model .tw-estimate > span {
+  min-width: 0;
 }
 
 @media (max-width: 52rem) {
@@ -1451,6 +1482,28 @@
   max-width: min(36rem, calc(100vw - 2rem));
 }
 
+.tw-missing-syn-modal {
+  width: min(32rem, 100%);
+  max-height: none;
+}
+
+.tw-missing-syn-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.tw-missing-syn-copy p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text, var(--foreground));
+}
+
+.tw-missing-syn-foot {
+  justify-content: flex-end;
+}
+
 .tw-hps-modal-body {
   max-height: min(28rem, 55cqh);
   overflow: auto;
@@ -1807,6 +1860,70 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+}
+
+/* Action buttons match the section capsules (Predict command row, Settings browse).
+   Step rail, scenario cards, and colour swatches stay as they are. */
+.tw-page .pp-cmd-row {
+  align-items: center;
+}
+
+.tw-page .pp-btn,
+.tw-page .settings-path-btn,
+.tw-reset-btn,
+.tw-color-reset,
+.tw-syn-modal .ps-btn {
+  box-sizing: border-box;
+  border-radius: 999px;
+}
+
+.tw-page .pp-btn {
+  height: 2.35rem;
+  min-height: 2.35rem;
+  padding: 0 1rem;
+  border-color: #3a3c40;
+  background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+  color: #a8a9ab;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.tw-page .settings-path-btn,
+.tw-reset-btn {
+  height: var(--ctrl-h, 2rem);
+  min-height: var(--ctrl-h, 2rem);
+  padding: 0 0.85rem;
+  border: 1px solid #3a3c40;
+  background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+  color: #a8a9ab;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.tw-color-reset {
+  border-color: #3a3c40;
+  background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+  color: #a8a9ab;
+}
+
+.tw-page .pp-btn:hover:not(:disabled):not(.pp-btn-primary),
+.tw-page .settings-path-btn:hover:not(:disabled),
+.tw-reset-btn:hover:not(:disabled),
+.tw-color-reset:hover:not(:disabled) {
+  border-color: #4a4b4e;
+  background: linear-gradient(180deg, #2a2b2d 0%, #1e1f20 100%);
+  color: #d8d9db;
+}
+
+.tw-page .pp-btn-primary {
+  border-color: #f2f2f3;
+  background: linear-gradient(180deg, #ffffff 0%, #e8e8ea 100%);
+  color: #0c0d0e;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
 }
 
 @media (max-width: 1100px) {

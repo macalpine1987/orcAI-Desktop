@@ -13,6 +13,11 @@ export type WorkspaceState = {
   activeProjectKind: ProjectKind | null;
   /** Soft focus of the active project (`recognition` | `training` | `full`). */
   activeProjectFocus: ProjectFocus | null;
+  /**
+   * Whether the active project has an orcAI parameter file.
+   * `null` means the shell has not read the project yet.
+   */
+  activeProjectInitialized: boolean | null;
   projectDir: string | null;
   projectName: string | null;
   recordingTablePath: string | null;
@@ -32,6 +37,7 @@ const DEFAULT: WorkspaceState = {
   activeProjectId: null,
   activeProjectKind: null,
   activeProjectFocus: null,
+  activeProjectInitialized: null,
   projectDir: null,
   projectName: null,
   recordingTablePath: null,

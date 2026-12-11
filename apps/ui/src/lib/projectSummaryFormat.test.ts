@@ -78,6 +78,9 @@ describe("projectSummaryFormat", () => {
     );
     expect(readinessLineDetail(summary, "annotations", t)).toBe("5/12");
     expect(readinessLineDetail(summary, "predict", t)).toBe("7/12");
+    summary.readiness_lines.recordings.wav_count = 3;
+    summary.readiness_lines.annotations.paired_files = 5;
+    expect(readinessLineDetail(summary, "annotations", t)).toBe("3/3");
   });
 
   it("shows zero paired annotations instead of the table count", () => {

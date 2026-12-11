@@ -1,7 +1,7 @@
 import { getSidecarBase } from "../sidecar";
 import { notifyProjectParametersSaved } from "../../lib/projectParametersEvents";
+import type { JobRecord } from "../jobs";
 import type {
-  ImportAnnotationsResult,
   ParameterValidation,
   ProjectAnnotations,
   ProjectArtifacts,
@@ -48,18 +48,24 @@ export async function fetchProjectAnnotations(id: string): Promise<ProjectAnnota
   return (await res.json()) as ProjectAnnotations;
 }
 
-export async function importProjectAnnotations(
+/** Queue background import (annotation .txt copy into annotations/). */
+export async function importProjectAnnotationsJob(
   id: string,
   paths: string[],
-): Promise<ImportAnnotationsResult> {
+): Promise<{ job_id: string; job: JobRecord; async: boolean }> {
   const res = await fetch(`${getSidecarBase()}/v1/projects/${id}/annotations/import`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ paths }),
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  return (await res.json()) as ImportAnnotationsResult;
+  const data = (await res.json()) as {
+    job_id: string;
+    job: JobRecord;
+    async?: boolean;
+  };
+  return { job_id: data.job_id, job: data.job, async: data.async ?? true };
 }
 
 export async function deleteProjectAnnotations(

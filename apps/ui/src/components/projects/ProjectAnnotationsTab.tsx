@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 import type { ProjectAnnotations } from "../../api/projects";
-import { formatBytes } from "../../lib/formatAudio";
-import type { ProjectImportQueueState } from "../../lib/projectImportQueue";
 import type { ProjectsPageMode } from "../../lib/projectsStudio";
-import { IconPlus, IconTxtLarge } from "./ProjectsIcons";
-import { ProjectImportQueuePanel } from "./ProjectImportQueuePanel";
+import { ProjectSelectAllCheckbox } from "./ProjectSelectAllCheckbox";
+import { EmptyDropMark, IconCross, IconPlus, IconTxtLarge } from "./ProjectsIcons";
 import { useAnnotationDropZone } from "./useAnnotationDropZone";
 
 type Props = {
@@ -15,13 +13,11 @@ type Props = {
   mode: ProjectsPageMode;
   busy: boolean;
   canModify: boolean;
-  importQueue?: ProjectImportQueueState | null;
-  onCancelImport?: () => void;
-  onDismissImport?: () => void;
   onAddAnnotations: () => void;
   onImportPaths: (paths: string[]) => void;
   onDeleteAnnotations: (names: string[]) => void;
-  onOpenAnnotationsFolder: () => void;
+  /** Folder and training wizard, on the same line as the action capsule. */
+  actions?: ReactNode;
 };
 
 function annotationBasename(path: string, recording: string): string {
@@ -36,17 +32,12 @@ export function ProjectAnnotationsTab({
   mode,
   busy,
   canModify,
-  importQueue = null,
-  onCancelImport,
-  onDismissImport,
   onAddAnnotations,
   onImportPaths,
   onDeleteAnnotations,
-  onOpenAnnotationsFolder,
+  actions = null,
 }: Props) {
   const { t } = useTranslation();
-  const annQueue =
-    importQueue?.kind === "annotations" ? importQueue : null;
   const dropEnabled = canModify && !busy;
   const { zoneRef, active: dropActive, dropProps } = useAnnotationDropZone({
     enabled: dropEnabled,
@@ -87,7 +78,6 @@ export function ProjectAnnotationsTab({
   const total = data.rows.reduce((acc, r) => acc + r.total_labels, 0);
   const unpaired = data.unpaired ?? [];
   const empty = data.rows.length === 0 && unpaired.length === 0;
-  const allSelected = allNames.length > 0 && allNames.every((n) => selected.has(n));
 
   const toggleOne = (name: string) => {
     setSelected((prev) => {
@@ -98,8 +88,16 @@ export function ProjectAnnotationsTab({
     });
   };
 
-  const selectAll = () => setSelected(new Set(allNames));
-  const clearSelection = () => setSelected(new Set());
+  const setGroup = (names: string[], on: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const name of names) {
+        if (on) next.add(name);
+        else next.delete(name);
+      }
+      return next;
+    });
+  };
 
   const addButton = (
     <button
@@ -117,7 +115,7 @@ export function ProjectAnnotationsTab({
   const deleteButton = (
     <button
       type="button"
-      className="ps-btn ps-btn-danger"
+      className={clsx("ps-btn", selected.size > 0 && "ps-btn-danger")}
       onClick={() => onDeleteAnnotations([...selected])}
       disabled={busy || !canModify || selected.size === 0}
       title={
@@ -126,20 +124,21 @@ export function ProjectAnnotationsTab({
           : t("projects.studio.annotations.deleteSelectedTip")
       }
     >
-      {t("projects.studio.actions.delete")}
+      <IconCross />
+      {t("projects.studio.actions.deleteAnnotations")}
     </button>
+  );
+
+  const actionRow = (
+    <div className="ps-keybar-row ps-annotations-actions">
+      {actions ? <div className="ps-annotations-actions-side">{actions}</div> : null}
+    </div>
   );
 
   if (empty) {
     return (
-      <div className="space-y-3">
-        {annQueue ? (
-          <ProjectImportQueuePanel
-            queue={annQueue}
-            onCancel={onCancelImport}
-            onDismiss={onDismissImport}
-          />
-        ) : null}
+      <div className="ps-drop-fill">
+        {actions ? actionRow : null}
         <div
           ref={zoneRef}
           className={clsx("ps-empty", dropActive && "is-drop-active")}
@@ -152,6 +151,7 @@ export function ProjectAnnotationsTab({
             <p className="ps-empty-drop-hint">{t("projects.studio.annotations.dropHint")}</p>
             <div className="ps-empty-actions">{addButton}</div>
           </div>
+          <EmptyDropMark />
         </div>
         {mode === "lab" ? (
           <p className="text-[10px] text-foreground-muted">
@@ -168,16 +168,35 @@ export function ProjectAnnotationsTab({
       className={clsx("space-y-3 ps-recordings-drop", dropActive && "is-drop-active")}
       {...dropProps}
     >
-      {annQueue ? (
-        <ProjectImportQueuePanel
-          queue={annQueue}
-          onCancel={onCancelImport}
-          onDismiss={onDismissImport}
-        />
-      ) : null}
-      <p className="ps-hint-bar">{t("projects.studio.annotations.maskNote")}</p>
+      <div className="ps-keybar-row ps-annotations-actions">
+      <div className="ps-keybar">
+        <div
+          className="ps-keybar-count"
+          role="status"
+          aria-label={t("projects.studio.actions.selected", {
+            selected: selected.size,
+            total: allNames.length,
+          })}
+        >
+          <span className="ps-keybar-count-n">{selected.size}</span>
+          <span className="ps-keybar-count-of">/ {allNames.length}</span>
+        </div>
+        <button
+          type="button"
+          className="ps-btn ps-btn-primary"
+          onClick={onAddAnnotations}
+          disabled={busy || !canModify}
+          title={!canModify ? t("projects.recordingsRequireInit") : undefined}
+        >
+          <IconPlus />
+          {t("projects.studio.annotations.add")}
+        </button>
+        {deleteButton}
+      </div>
+      {actions ? <div className="ps-annotations-actions-side">{actions}</div> : null}
+      </div>
 
-      <div className="ps-toolbar">
+      <p className="ps-toolbar">
         <span>
           {t("projects.studio.annotations.summary", {
             annotated: data.annotated_count,
@@ -185,53 +204,26 @@ export function ProjectAnnotationsTab({
             unpaired: unpaired.length,
           })}
         </span>
-        {allNames.length > 0 ? (
-          <button
-            type="button"
-            className="ps-btn ps-btn-sm"
-            onClick={allSelected ? clearSelection : selectAll}
-            disabled={busy}
-          >
-            {allSelected
-              ? t("projects.studio.actions.clearSelection")
-              : t("projects.studio.actions.selectAll")}
-          </button>
-        ) : null}
-        {selected.size > 0 ? (
-          <span className="text-[10px] text-foreground-muted">
-            {t("projects.studio.actions.selected", {
-              selected: selected.size,
-              total: allNames.length,
-            })}
-          </span>
-        ) : null}
-        <div className="ml-auto flex gap-2">
-          {data.annotations_dir ? (
-            <button
-              type="button"
-              className="ps-btn ps-btn-sm"
-              onClick={onOpenAnnotationsFolder}
-              disabled={busy}
-            >
-              {t("projects.studio.annotations.openFolder")}
-            </button>
-          ) : null}
-          {addButton}
-          {deleteButton}
-        </div>
-      </div>
+      </p>
 
       {data.classes.length === 0 ? (
         <p className="text-xs text-foreground-muted">{t("projects.studio.annotations.noClasses")}</p>
       ) : null}
 
-      {data.rows.length > 0 ? (
-        <div className="ps-table-wrap max-h-[min(26rem,50cqh)]">
-          <table className="ps-table">
+      {data.rows.length > 0 || unpaired.length > 0 ? (
+        <div className="ps-table-wrap is-fill">
+          <table className="ps-table ps-table-annotations">
             <thead>
               <tr>
-                <th className="w-8">
-                  <span className="sr-only">{t("projects.studio.table.select")}</span>
+                <th className="ps-col-select">
+                  <ProjectSelectAllCheckbox
+                    allSelected={allNames.length > 0 && allNames.every((n) => selected.has(n))}
+                    someSelected={allNames.some((n) => selected.has(n))}
+                    disabled={busy}
+                    label={t("projects.studio.actions.selectAll")}
+                    onSelectAll={() => setGroup(allNames, true)}
+                    onClearSelection={() => setGroup(allNames, false)}
+                  />
                 </th>
                 <th>{t("projects.studio.annotations.file")}</th>
                 {data.classes.map((c) => (
@@ -247,7 +239,7 @@ export function ProjectAnnotationsTab({
                 const isSel = selected.has(name);
                 return (
                   <tr key={row.recording} className={clsx(isSel && "is-selected")}>
-                    <td>
+                    <td className="ps-col-select">
                       <input
                         type="checkbox"
                         checked={isSel}
@@ -265,7 +257,7 @@ export function ProjectAnnotationsTab({
                         <td
                           key={c}
                           className="is-mono is-center"
-                          title={v == null ? t("projects.studio.annotations.maskNote") : undefined}
+                          title={v == null ? t("projects.studio.annotations.emptyCell") : undefined}
                         >
                           {v == null ? <span className="text-foreground-muted">–</span> : v}
                         </td>
@@ -274,67 +266,40 @@ export function ProjectAnnotationsTab({
                   </tr>
                 );
               })}
+              {unpaired.map((item) => {
+                const isSel = selected.has(item.name);
+                return (
+                  <tr key={item.name} className={clsx(isSel && "is-selected")}>
+                    <td className="ps-col-select">
+                      <input
+                        type="checkbox"
+                        checked={isSel}
+                        disabled={busy || !canModify}
+                        onChange={() => toggleOne(item.name)}
+                        aria-label={t("projects.studio.table.select")}
+                      />
+                    </td>
+                    <td className="is-file" title={item.path}>
+                      {item.name}
+                      <span
+                        className="ps-tag is-warn"
+                        title={t("projects.studio.annotations.unpairedHint", {
+                          count: unpaired.length,
+                        })}
+                      >
+                        {t("projects.studio.annotations.noWav")}
+                      </span>
+                    </td>
+                    {data.classes.map((c) => (
+                      <td key={c} className="is-mono is-center">
+                        <span className="text-foreground-muted">–</span>
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </div>
-      ) : null}
-
-      {unpaired.length > 0 ? (
-        <div className="space-y-2">
-          <p className="ps-hint-bar is-warn">
-            {t("projects.studio.annotations.unpairedHint", { count: unpaired.length })}
-          </p>
-          <div className="ps-table-wrap max-h-[12rem]">
-            <table className="ps-table">
-              <thead>
-                <tr>
-                  <th className="w-8">
-                    <span className="sr-only">{t("projects.studio.table.select")}</span>
-                  </th>
-                  <th>{t("projects.studio.annotations.file")}</th>
-                  <th className="is-right">{t("projects.studio.artifacts.size")}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {unpaired.map((item) => {
-                  const isSel = selected.has(item.name);
-                  return (
-                    <tr key={item.name} className={clsx(isSel && "is-selected")}>
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={isSel}
-                          disabled={busy || !canModify}
-                          onChange={() => toggleOne(item.name)}
-                          aria-label={t("projects.studio.table.select")}
-                        />
-                      </td>
-                      <td className="is-file" title={item.path}>
-                        {item.name}
-                        <span className="ps-tag is-warn">
-                          {t("projects.studio.annotations.noWav")}
-                        </span>
-                      </td>
-                      <td className="is-right is-mono is-muted">
-                        {formatBytes(item.size_bytes)}
-                      </td>
-                      <td className="is-right">
-                        <button
-                          type="button"
-                          className="ps-btn ps-btn-sm ps-btn-danger"
-                          disabled={busy || !canModify}
-                          onClick={() => onDeleteAnnotations([item.name])}
-                        >
-                          {t("projects.studio.actions.delete")}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
         </div>
       ) : null}
 

@@ -1,86 +1,177 @@
 # Predictions
-The model searches recordings for killer whale acoustic signals: whistles, echolocation click trains, pulsed calls, and other classes. The result for each recording is saved to a text file next to it.
 
-Predictions run in three stages, each with its own tab: **Parameters** (start a run), **Analysis** (review the detected signals), and **Filtering** (exclude signals of unsuitable duration).
+In **Predictions** a trained model looks for sounds of given classes in your recordings. The result for each recording is saved to a text file next to it. The built-in models `orcai-isl-v1` and `orcai-nor-v1` tell seven classes apart: `BR`, `BUZZ`, `HERDING`, `PHS`, `SS`, `TAILSLAP`, `WHISTLE`. A model you trained yourself looks for the classes chosen during training.
 
-If the classes or spectrogram parameters of the selected model do not match the project’s parameters, the application shows a warning. You can still run recognition, but the **Test** button in the **Models** section is unavailable for that pair.
+The section has three tabs:
+
+- **Parameters**: choose files and run;
+- **Analysis**: view the detected signals on the spectrogram and in a table;
+- **Filter**: remove signals of unsuitable duration.
+
+The section is available when the project goal is "Predictions" or "Full cycle". Before you run, the runtime must be running on the **Home** page.
+
+## How predictions work
+
+Knowing how the method works helps you understand what the threshold and the probability mean.
+
+1. orcAI turns the recording into a spectrogram with the parameters the model was trained on.
+2. The spectrogram is cut into overlapping pieces about 4 s long. Each piece is shifted by half its length from the previous one.
+3. The model scores each piece and, for each class, outputs a probability from 0 to 1 at each moment in time. Classes are scored independently, so several classes can be found at the same moment.
+4. Where pieces overlap, the probabilities are averaged.
+5. Where the probability of a class is above the threshold, that moment counts as a sound of the class. Consecutive moments are merged into one signal. For each signal, orcAI writes the start, the end, the class and the mean probability.
+
+The precision of boundaries is limited by the model's step. For the built-in models one step is about 0.085 s. Signal boundaries in the label file are rounded to this step.
+
+The model outputs a probability, not a firm decision. A high probability means the sound resembles the training examples. It does not prove the sound is there. Check results by ear and on the spectrogram, especially for recordings made under conditions different from the training ones.
 
 ## Parameters {#parameters}
 
-On this tab you choose the recordings and the recognition settings.
+The tab has two blocks: "Run parameters" and "Run queue". Settings are saved automatically.
+
+### Run parameters
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| Model | `orcai-isl-v1` | The model that will look for signals. Built-in models are marked "built-in". The class list is shown for the model. `orcai-isl-v1` is a good choice for a first run |
+| Channel | 1 | Number of the audio channel in a multichannel recording. Numbering starts at 1. For a single recording the value in the field is used. For a recording table the channel is taken from the table row. For mono use 1. The app resets a value below 1 to 1 |
+| Threshold | 0.50 | The minimum probability at which a moment in time counts as a sound of the class. The comparison is strict: the probability must be above the threshold |
+| Save probabilities | off | Also saves probabilities over time to a separate file. Not needed for labels or the spectrogram |
+| Overwrite results | off | When off, finished files are skipped. When on, orcAI replaces existing label files |
+| Duration limits during predictions | off | Drops signals that are too short or too long right during predictions. See below |
+| Advanced | | Label output path, label suffix, log verbosity |
+
+**Threshold.** The app names the zones of the scale: below 0.5 "Sensitive" (more labels, more false positives), 0.5 "Balanced" (the usual starting point), above it "Strict" (fewer labels, quiet calls may be missed).
+
+Recommendation. Start with 0.50. If the spectrogram shows many extra labels, raise the threshold. If weak signals are missing, lower it. After you change the threshold, run predictions again with overwriting on.
+
+**Important.** The threshold affects the boundaries of signals, not only their number. The lower the threshold, the longer the signals and the more often two neighboring signals merge into one.
+
+**Duration limits during predictions.** Turn the switch on and pick a JSON file ("Select JSON"). For each class it gives the minimum and maximum signal duration in seconds: `[min, max]`. Signals outside the limits do not reach the label file. Recommendation: leave the switch off and filter signals later on the **Filter** tab. You then keep both the full file and the filtered one and can compare them.
+
+**Default values.** The button under "Select JSON" restores the launch parameters to the values from the first start of the app: model `orcai-isl-v1`, channel 1, threshold 0.50, suffix `*`, output path `default`, log verbosity 2. Saving probabilities, overwrite, and duration limits turn off. Saved presets stay in the list.
+
+### Advanced
+
+**Advanced** opens the "Advanced parameters" window.
 
 | Parameter | Description |
 |-----------|-------------|
-| **Model** | The model used for recognition. The built-in `orcai-isl-v1` is a good starting point |
-| **Channel** | The channel to analyze for multichannel recordings. Default: 1 |
-| **Threshold** | The minimum probability at which a signal is written to the label file. A higher threshold produces fewer false detections but raises the risk of missing weak signals. Default: 0.50 |
-| **Files to recognize** | The list of all WAV files in the project. Only checked files are processed |
-| **Overwrite existing results** | Replaces previously created result files |
-| **Save probabilities** | Saves the probability of each detected signal |
-| **Advanced** | The output path for label files, the label suffix, and the log verbosity level |
+| Label output path | `default`: each recording gets its own label file next to it. A custom path to a `.txt`: labels of all selected recordings go to one file. Labels of different recordings then overwrite each other, so use `default` |
+| Label suffix | A string orcAI appends to the class name in the label file. `*` by default: `WHISTLE*` |
+| Log verbosity | How many orcAI messages go to the job log: 0 errors only, 1 warnings, 2 info, 3 debug. It does not change the labels. 2 is enough for normal work |
 
-To start recognition, select your files and click **Start recognition**.
+**Label suffix.** If the suffix field is empty, no suffix is added. The file has `WHISTLE`. The **Filter** tab does not run with an empty suffix. The suffix here and on the **Filter** tab must match. The "Type" column on the **Analysis** tab does not show the suffix.
 
-### Label suffix
+**If you choose a custom output path.** The app warns that labels of several recordings will go into one file and overwrite each other. The same recording with different channels also overwrites the result: orcAI does not put the channel in the file name. Choose `default` or separate paths.
 
-The default suffix is `*`, so a class appears in the label file as `WHISTLE*`. If the suffix field is empty, no suffix is added. The **Type** column on the **Analysis** tab does not show the suffix; when you export to Audacity, the label text is taken from the file.
+### Run queue
 
-### Command and processing time
-
-The bottom of the screen shows the orcAI command that will be run. You can copy it. Next to it is an estimated processing time; the actual time can differ from the estimate by a factor of about 1.5 in either direction. If no files are selected, a dash is shown instead of a time.
-
-### Presets
-
-Combinations of settings are stored in the **Project preset** list. The **Save** and **Save as…** buttons are next to the tabs:
-
-- **Save** updates the selected preset. It does not link a shared preset to the open project.
-- **Save as…** creates a new preset for the open project.
-
-### Results
-
-Results are saved to `*_predicted.txt` files. You can open these files in Audacity as a label track.
-
-## Analysis {#results}
-
-The **Analysis** tab shows the signals the model has detected. The spectrogram is rendered the same way as in orcAI (`display_kind=orcai`, frequency range 0–16 kHz), so the image matches the figures in the publications.
-
-> **Note.** The colored bands mark a signal’s **class over time** (like Audacity label tracks), not its frequency. Frequency runs up the spectrogram (0–16 kHz), so a band may not line up with the visible energy of the call. orcAI label files (`*_predicted.txt`, annotations) store only start, stop, and class — no frequency bounds.
-
-Elements of the tab:
+The queue lists all WAV files of the project. Only checked files are processed. The queue is set up in **Projects**: files selected there are already checked here.
 
 | Element | Purpose |
 |---------|---------|
-| Playback bar | Plays the recording; controls label opacity and time zoom |
-| Spectrogram | Detected signals are marked with colored class bands (by time, not by frequency); each class has its own color |
-| **Classes** rail (right) | Hides individual classes and sets the minimum probability to display |
-| Signal table (bottom) | Start and end time, duration, class (the code, for example `WHISTLE`), type (a readable name, often taken from the label synonym), and probability. Clicking a row moves the spectrogram to that signal |
+| Header | The number of WAV files in the queue, for example "13 files" |
+| Filters "All", "New only", "Errors" | Hide rows. They do not change the checkmarks |
+| Columns "File", "Ch.", "Status", "Select" | Name, channel, state and the run checkmark |
+| Statuses | "Not run", "Running", "Done", "Error", "Filtered" |
+| Line "Selected … · shown …" | How many files are checked and how many are visible |
 
-All of these controls affect only what is displayed; result files are not changed. Spectrogram display and the mode for long recordings are set in **Settings → Runtime** (**Show spectrogram**, **Long recordings**).
+If the checked files include ones that already have predictions, the app asks: "{N} of {M} files already have predictions and will be overwritten. Continue?". If there is nothing to run, the app says "No files to run (all are running or missing from the project)".
 
-> **Note.** Do not confuse the **Analysis** tab with the **Results** section in the sidebar. The **Results** section collects summary data for all recordings in the project.
+### Running
 
-## Filtering {#filter}
+Press **Start predictions**. Files are processed one after another, and the button shows progress: "Running predictions… N / M". **Stop after current file** stops processing when the current recording is finished. Results already written stay.
 
-The model can flag signals that are too short or too long. On the **Filtering** tab you set an allowed duration range for each class, and signals outside the range are excluded. Filtering is performed by the orcAI `filter-predictions` command.
+If a label file already exists for a recording, the app may open the "Label file already exists" window. Choose **Overwrite** or **Skip this file**. The same window appears on the **Filter** tab when a `*_predicted_filtered.txt` file already exists.
+
+### Command and processing time
+
+The orcAI command ("orcAI command") is shown at the bottom. It updates with every parameter change, and the Sidecar runs exactly this command. **Copy** copies it. Next to it is a rough time estimate, "ETA ≈ … (±50%)". The time depends on the processor or graphics card and on the model. With no files selected, the hint "Select files and set parameters to preview the command" is shown instead of the command.
+
+### Presets
+
+Parameter combinations are kept in the "Project preset" list. **Save** updates the selected preset. It does not link a shared preset to the open project. **Save as…** creates a new preset for the open project. While there are no presets, the list shows "No presets yet".
+
+### Run results
+
+For each recording the app creates `<recording name>_c<channel>_<model>_predicted.txt`, for example `clip_003_c1_orcai-isl-v1_predicted.txt`. It is tab-separated text without a header. Each line has five fields: start and end in seconds, the class with the suffix, the mean probability and the label source. Results of different models and channels for one recording go to different files.
+
+For Audacity use "Export to Audacity" on the **Analysis** tab: it saves labels in the Audacity format (start, end, class).
+
+## Analysis {#results}
+
+The tab shows the detected signals. It opens after predictions: before that it is unavailable, with the hint "Run predictions on the Parameters tab first", and while predictions run the hint is "Analysis opens after prediction finishes".
+
+The spectrogram is built the way orcAI builds it (`display_kind=orcai`, frequencies 0–16 kHz), so the picture matches the illustrations in publications. A recording longer than 20 minutes is drawn only for the visible stretch.
+
+**Important.** The colored bars on the spectrogram show the time of a signal, like label tracks in Audacity. Vertically a bar is not tied to the frequency of the sound: an orcAI label file has only a start, an end and a class. A bar can therefore lie away from where the trace of the sound is visible on the spectrogram.
+
+### Tab elements
+
+| Element | Purpose |
+|---------|---------|
+| Playback bar | Playback, mark opacity, zoom. "Previous recording" and "Next recording" switch files |
+| Spectrogram | Marks of detected signals as colored bars. Each class has its own color. Palettes: inferno, viridis, plasma, magma, cividis, Greys. Greys is the default when the project has no choice. The tiles stay gray orcAI numbers; the interface paints the color |
+| Segment rail | The recording is divided into 200 s segments. The frame shows the visible window, the slider scrolls the file |
+| **Classes** button | Hide individual classes and set the probability level for display |
+| "Original" / "Filtered" switch | Which label file is shown: `*_predicted.txt` or `*_predicted_filtered.txt` |
+| "Model parameters" button | The parameters the predictions ran with. View only |
+| "Export to Audacity" button | Saves labels of the checked files in the Audacity format. The current file is checked by default |
+| "Results" button | Goes to the project summary table |
+| "Detected signals" table | Start, end, duration, class, type, probability. A click on a row moves the spectrogram to the signal |
+
+The table shows the signals of the selected segment or of the whole file: the "Segment" / "Whole file" switch. "Table columns" turns columns on and off. The class is a code, for example `WHISTLE`. The type is a readable name, often taken from the label synonym.
+
+**Probability filter.** On the **Classes** rail the probability level sets which signals are shown: only signals strictly above the chosen level stay. This is display only, and the label file does not change. Zero shows everything. The probability of a signal here is its mean probability. The threshold for writing to the file is set on the **Parameters** tab.
+
+Recommendation. To choose a threshold, run predictions with a low threshold and raise the display level. Then pick a value and run predictions again with it: the signal boundaries at a different threshold will differ a little.
+
+If there are no signals, the tab says why:
+
+- "No label segments for this recording";
+- "No segments above the probability threshold — lower it in the toolbar";
+- "No signals in the selected segment. Switch to "Whole file"".
+
+The switches affect display only. You can turn the spectrogram off in **Settings**, block "Analysis · display": the tab then shows the "Detected signals" table at full height.
+
+**Important.** Do not confuse the **Analysis** tab with the **Results** section in the sidebar: **Results** holds summary data for all recordings in the project.
+
+## Filter {#filter}
+
+The model can mark signals that are too short or too long. On the **Filter** tab you set an allowed duration for each class, and signals outside the limits are excluded. The orcAI command `filter-predictions` does the filtering. The tab is available when the project has WAV files, the engine is running and at least one file has predictions.
 
 ### Workflow
 
-1. Select a class. The histogram shows the distribution of durations for the detected signals of that class.
-2. Set the minimum and maximum: type values or select a range on the histogram. An empty minimum is treated as 0; an empty maximum means no upper limit.
-3. Check the preview: how many signals will remain and how many will be excluded.
+1. Select a class by clicking its row in the table. The histogram shows the distribution of durations of the signals found for that class.
+2. Set the minimum and maximum in seconds: type values or drag a region on the histogram. A double-click on the histogram clears both limits.
+3. Check the preview: the "Found", "Kept" and "Dropped" columns and the line "{N} of {M} detections will remain".
 4. Click **Apply filter**.
 
-The original `*_predicted.txt` file is not changed. The filtered result is written to a separate `*_predicted_filtered.txt` file.
+The original `*_predicted.txt` file is not changed. The result is written next to it as `*_predicted_filtered.txt`. If that file already exists, turn on "Overwrite existing _filtered.txt". "Apply to all project files" applies the same limits to all files with predictions.
 
-### Duration limits table
+The orcAI command that will run is shown at the bottom. Next to it is the number of files it will run for ("×N files").
 
-The first row of the table is **default**. Its limits apply to every class that has no row of its own. If there is a row named after a class, orcAI uses that row’s limits, even if the minimum is 0 and the maximum is not set. Classes that are absent from the selected results file are not included in the table.
+### Limits table
+
+Minimum and maximum are set in seconds. An empty minimum counts as 0. An empty maximum ("—") means there is no upper bound (`null` in JSON).
+
+The first row of the table is **default**. Its limits apply to classes without a row of their own. Classes for which the example defines no values are handled by the **default** row. If a row with the class name exists, orcAI applies its limits, even if the minimum is 0 and the maximum is not set. Classes missing from the selected result files do not appear in the table.
 
 The histogram is shown in two cases:
 
-- Only one class is left without its own row: the histogram shows that class’s signals.
-- Several classes are left without their own rows: no combined chart is drawn. Select the class you need by clicking its row in the table, including the **default** row.
+- one class is left without its own row: the histogram shows its signals;
+- several classes are left without their own row: no common chart is drawn. Select a class by clicking its row in the table, including `default`.
 
-### Default values and the example
+### Defaults and the example
 
-By default, every class has a minimum of 0 and no upper limit, so orcAI excludes nothing. Enter your own limits, or click **Example** to fill in the minimum values from the publication; the upper limit stays open. Classes for which the example defines no values are handled by the **default** row.
+By default every class has a minimum of 0 and no upper bound, so orcAI removes nothing. The app warns about this: "The default limits set is active… orcAI will not remove any detection until you set your own min/max".
+
+To fill in the limits from the publication, click **Example**. The upper bound stays open. The example is set for the classes of the built-in models, so it is unavailable for the predictions of another model. **Load** and **Save** read and write the file `*_call_duration_limits.json`, and **Reset** restores the default values.
+
+Recommendation. Choose limits using the histogram and listen to the signals that would be dropped before you apply the filter to all files.
+
+### If the filter does not run
+
+- "No label files to filter. Run predictions on the Parameters tab first": run predictions on at least one file.
+- "Filtering needs a non-empty label suffix. Set it on the Parameters tab": restore the suffix, for example `*`.
+- "Minimum duration cannot be greater than maximum": correct the limits.

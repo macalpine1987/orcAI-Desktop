@@ -52,6 +52,14 @@ describe("PipelineParamsModal", () => {
     expect(dialog).toBeTruthy();
     expect(dialog?.textContent).toMatch(/Параметры проекта|Project parameters/);
     expect(document.querySelector("textarea")?.value).toContain('"a": 1');
+    const save = [...document.querySelectorAll("button")].find((b) =>
+      /Сохранить|Save/i.test(b.textContent ?? ""),
+    );
+    const editor = document.querySelector("textarea");
+    expect(save).toBeTruthy();
+    expect(
+      editor?.compareDocumentPosition(save!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(api.fetchProjectParameters).toHaveBeenCalledWith("p1");
     unmount();
   });

@@ -15,8 +15,10 @@ import { pipelineBlockedWithoutAnnotations } from "../lib/trainPipeline";
 import { revealInFileManager } from "../platform/shell";
 import {
   draftToHpsParameterJson,
-  draftToParameterJson,
   hpsFileNameForModel,
+  mergeDraftParameterJson,
+  modelNameOk,
+  modelTrainNumbersOk,
 } from "./defaults";
 import {
   finetuneDataStepCanNext,
@@ -116,12 +118,49 @@ export function useTrainWizardLaunch({
   const annotationsBlockTrain = pipelineBlockedWithoutAnnotations(pipeline);
   const canLaunch = !busy && !launchBlockedReason && !annotationsBlockTrain;
 
+  const rejectUnwritableDraft = (source: TrainWizardDraft): boolean => {
+    if (!modelNameOk(source.model.name)) {
+      setError(
+        t(
+          source.model.name.trim()
+            ? "wizard.modelNameInvalid"
+            : "wizard.needModelName",
+        ),
+      );
+      return true;
+    }
+    if (!modelTrainNumbersOk(source.model)) {
+      setError(t("wizard.modelNumbersInvalid"));
+      return true;
+    }
+    return false;
+  };
+
+  const parameterText = async (source: TrainWizardDraft) => {
+    let existing: Record<string, unknown> | null = null;
+    if (projectId) {
+      try {
+        const current = await fetchProjectParameters(projectId);
+        if (current.text.trim()) {
+          const parsed: unknown = JSON.parse(current.text);
+          if (typeof parsed === "object" && parsed != null && !Array.isArray(parsed)) {
+            existing = parsed as Record<string, unknown>;
+          }
+        }
+      } catch {
+        existing = null;
+      }
+    }
+    return `${JSON.stringify(mergeDraftParameterJson(existing, source), null, 4)}\n`;
+  };
+
   const saveDraftParams = async () => {
     if (!projectId) return;
+    if (rejectUnwritableDraft(draft)) return;
     markBusy(true);
     setError(null);
     try {
-      const text = `${JSON.stringify(draftToParameterJson(draft), null, 4)}\n`;
+      const text = await parameterText(draft);
       await saveProjectParameters(projectId, text);
       setNotice(t("wizard.draftSaved"));
       notifySaved(t("wizard.draftSaved"));
@@ -135,10 +174,11 @@ export function useTrainWizardLaunch({
 
   const saveParamsJsonToDisk = async () => {
     if (!projectId) return;
+    if (rejectUnwritableDraft(draft)) return;
     markBusy(true);
     setError(null);
     try {
-      const text = `${JSON.stringify(draftToParameterJson(draft), null, 4)}\n`;
+      const text = await parameterText(draft);
       await saveProjectParameters(projectId, text);
       setNotice(t("wizard.draftSaved"));
       notifySaved(t("wizard.draftSaved"));
@@ -153,10 +193,11 @@ export function useTrainWizardLaunch({
 
   const revealParamsJson = async () => {
     if (!projectId) return;
+    if (rejectUnwritableDraft(draft)) return;
     markBusy(true);
     setError(null);
     try {
-      const text = `${JSON.stringify(draftToParameterJson(draft), null, 4)}\n`;
+      const text = await parameterText(draft);
       await saveProjectParameters(projectId, text);
       const params = await fetchProjectParameters(projectId);
       if (params.path) {
@@ -193,7 +234,10 @@ export function useTrainWizardLaunch({
           setError(t("wizard.planBusy"));
           return;
         }
-        if (pipelineBlockedWithoutAnnotations(live)) return;
+        if (pipelineBlockedWithoutAnnotations(live)) {
+          setError(t("wizard.needAnnotations"));
+          return;
+        }
       } catch (err) {
         const msg = wizardErrorMessage(err, t, t("wizard.planCheckFailed"));
         setError(msg ?? t("wizard.planCheckFailed"));
@@ -246,15 +290,20 @@ export function useTrainWizardLaunch({
         setError(t("wizard.needClasses"));
         return;
       }
+      if (rejectUnwritableDraft(launchDraft)) return;
       const disk = pipeline?.readiness.disk;
       if (disk && disk.state === "off") {
         setError(t("wizard.diskBlocked"));
         return;
       }
       await persistEquivalences(undefined, launchDraft);
-      const text = `${JSON.stringify(draftToParameterJson(launchDraft), null, 4)}\n`;
+      const text = await parameterText(launchDraft);
       await saveProjectParameters(projectId, text);
-      if (launchDraft.includeHpsearch && !prepOnly) {
+      if (
+        launchDraft.scenario === "from_scratch" &&
+        launchDraft.includeHpsearch &&
+        !prepOnly
+      ) {
         const hpsRel = hpsFileNameForModel(launchDraft.model.name);
         const hpsAbs = await joinFsPath(projectDir, hpsRel);
         const hpsText = `${JSON.stringify(draftToHpsParameterJson(launchDraft.hps), null, 4)}\n`;

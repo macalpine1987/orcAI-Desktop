@@ -128,6 +128,22 @@ def put_results_cache(key: tuple[str, str], payload: dict[str, Any]) -> None:
         results_cache[key] = (time.monotonic(), payload)
         trim_section_cache(results_cache)
 
+
+def invalidate_results_cache(project_dir: str | None = None) -> None:
+    """Drop Results summaries. ``None`` clears the cache; a path drops that directory only."""
+    with results_cache_lock:
+        if not project_dir:
+            results_cache.clear()
+            return
+        from pathlib import Path
+
+        try:
+            resolved = str(Path(project_dir).expanduser().resolve())
+        except OSError:
+            resolved = str(project_dir)
+        for key in [key for key in results_cache if key[0] == resolved]:
+            results_cache.pop(key, None)
+
 ALL_COMMANDS = [
     "init",
     "create-recording-table",

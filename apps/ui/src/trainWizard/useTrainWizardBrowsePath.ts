@@ -48,13 +48,11 @@ export function useTrainWizardBrowsePath({
       if (isOutsideProjectPath(picked, projectDir)) {
         setNotice(
           (language || "en").toLowerCase().startsWith("ru")
-            ? "Путь вне проекта не используется — оставлены recording_table.csv / annotations / call_equivalences.json внутри проекта."
-            : "Path outside the project ignored — kept recording_table.csv / annotations / call_equivalences.json inside the project.",
+            ? "Путь вне проекта не используется — для этого поля оставлен путь внутри проекта."
+            : "Path outside the project ignored — this field keeps its path inside the project.",
         );
-        setDraft((d) => ({
-          ...d,
-          ...projectWizardDataPaths(projectDir),
-        }));
+        const defaults = projectWizardDataPaths(projectDir);
+        setDraft((d) => ({ ...d, [field]: defaults[field] }));
         return;
       }
       let rel = toProjectRelativePath(picked, projectDir);

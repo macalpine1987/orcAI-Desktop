@@ -1,11 +1,8 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import clsx from "clsx";
-import {
-  FACTORY_SPECTRO,
-  parseWizardNumber,
-  splitSumOk,
-} from "./defaults";
+import { FACTORY_SPECTRO, splitSumOk } from "./defaults";
+import { WizardNumberInput } from "./WizardNumberInput";
 import {
   formatFinetuneArchLine,
   formatFinetuneInputLine,
@@ -30,6 +27,7 @@ export function TrainWizardSpectroStep({
   est,
 }: Props) {
   const { t } = useTranslation();
+  const [fieldEpoch, setFieldEpoch] = useState(0);
 
   if (inheritedLocked) {
     return (
@@ -100,20 +98,17 @@ export function TrainWizardSpectroStep({
                     ["test", "test"],
                   ] as const
                 ).map(([key]) => (
-                  <input
-                    key={key}
+                  <WizardNumberInput
+                    key={`${fieldEpoch}-${key}`}
+                    fieldId={`spectro.${key}`}
+                    fieldLabel={key}
                     className="tw-input tw-param-input tw-split-num"
-                    type="number"
-                    step="0.01"
                     aria-label={key}
                     value={draft.spectro[key]}
-                    onChange={(e) =>
+                    onValue={(n) =>
                       setDraft((d) => ({
                         ...d,
-                        spectro: {
-                          ...d.spectro,
-                          [key]: parseWizardNumber(e.target.value, d.spectro[key]),
-                        },
+                        spectro: { ...d.spectro, [key]: n },
                       }))
                     }
                   />
@@ -148,9 +143,10 @@ export function TrainWizardSpectroStep({
         <button
           type="button"
           className="tw-reset-btn"
-          onClick={() =>
-            setDraft((d) => ({ ...d, spectro: { ...FACTORY_SPECTRO } }))
-          }
+          onClick={() => {
+            setDraft((d) => ({ ...d, spectro: { ...FACTORY_SPECTRO } }));
+            setFieldEpoch((n) => n + 1);
+          }}
         >
           {t("wizard.resetDefaults")}
         </button>
@@ -168,14 +164,16 @@ export function TrainWizardSpectroStep({
           ).map(([key, label]) => (
             <label key={key} className="tw-param-row">
               <span className="tw-param-label">{t(`wizard.${label}`)}</span>
-              <input
+              <WizardNumberInput
+                key={`${fieldEpoch}-${key}`}
+                fieldId={`spectro.${key}`}
+                fieldLabel={t(`wizard.${label}`)}
                 className="tw-input tw-param-input"
-                type="number"
                 value={draft.spectro[key]}
-                onChange={(e) =>
+                onValue={(n) =>
                   setDraft((d) => ({
                     ...d,
-                    spectro: { ...d.spectro, [key]: parseWizardNumber(e.target.value, d.spectro[key]) },
+                    spectro: { ...d.spectro, [key]: n },
                   }))
                 }
               />
@@ -185,34 +183,34 @@ export function TrainWizardSpectroStep({
           <div className="tw-param-row tw-param-row-range">
             <span className="tw-param-label">{t("wizard.freqRange")}</span>
             <span className="tw-param-range">
-              <input
+              <WizardNumberInput
+                key={`freq-low-${fieldEpoch}`}
+                fieldId="spectro.freq_low"
+                fieldLabel={t("wizard.freqLow")}
                 className="tw-input tw-param-input"
-                type="number"
+                aria-label={t("wizard.freqLow")}
                 value={draft.spectro.freq_low}
-                onChange={(e) =>
+                onValue={(n) =>
                   setDraft((d) => ({
                     ...d,
-                    spectro: {
-                      ...d.spectro,
-                      freq_low: parseWizardNumber(e.target.value, d.spectro.freq_low),
-                    },
+                    spectro: { ...d.spectro, freq_low: n },
                   }))
                 }
               />
               <span className="tw-param-dash" aria-hidden>
                 —
               </span>
-              <input
+              <WizardNumberInput
+                key={`freq-high-${fieldEpoch}`}
+                fieldId="spectro.freq_high"
+                fieldLabel={t("wizard.freqHigh")}
                 className="tw-input tw-param-input"
-                type="number"
+                aria-label={t("wizard.freqHigh")}
                 value={draft.spectro.freq_high}
-                onChange={(e) =>
+                onValue={(n) =>
                   setDraft((d) => ({
                     ...d,
-                    spectro: {
-                      ...d.spectro,
-                      freq_high: parseWizardNumber(e.target.value, d.spectro.freq_high),
-                    },
+                    spectro: { ...d.spectro, freq_high: n },
                   }))
                 }
               />
@@ -222,36 +220,34 @@ export function TrainWizardSpectroStep({
           <div className="tw-param-row tw-param-row-range">
             <span className="tw-param-label">{t("wizard.quantiles")}</span>
             <span className="tw-param-range">
-              <input
+              <WizardNumberInput
+                key={`q-low-${fieldEpoch}`}
+                fieldId="spectro.quantile_low"
+                fieldLabel={t("wizard.quantileLow")}
                 className="tw-input tw-param-input"
-                type="number"
-                step="0.001"
+                aria-label={t("wizard.quantileLow")}
                 value={draft.spectro.quantile_low}
-                onChange={(e) =>
+                onValue={(n) =>
                   setDraft((d) => ({
                     ...d,
-                    spectro: {
-                      ...d.spectro,
-                      quantile_low: parseWizardNumber(e.target.value, d.spectro.quantile_low),
-                    },
+                    spectro: { ...d.spectro, quantile_low: n },
                   }))
                 }
               />
               <span className="tw-param-dash" aria-hidden>
                 —
               </span>
-              <input
+              <WizardNumberInput
+                key={`q-high-${fieldEpoch}`}
+                fieldId="spectro.quantile_high"
+                fieldLabel={t("wizard.quantileHigh")}
                 className="tw-input tw-param-input"
-                type="number"
-                step="0.001"
+                aria-label={t("wizard.quantileHigh")}
                 value={draft.spectro.quantile_high}
-                onChange={(e) =>
+                onValue={(n) =>
                   setDraft((d) => ({
                     ...d,
-                    spectro: {
-                      ...d.spectro,
-                      quantile_high: parseWizardNumber(e.target.value, d.spectro.quantile_high),
-                    },
+                    spectro: { ...d.spectro, quantile_high: n },
                   }))
                 }
               />
@@ -274,15 +270,16 @@ export function TrainWizardSpectroStep({
           ).map(([key, label]) => (
             <label key={key} className="tw-param-row">
               <span className="tw-param-label">{t(`wizard.${label}`)}</span>
-              <input
+              <WizardNumberInput
+                key={`${fieldEpoch}-${key}`}
+                fieldId={`spectro.${key}`}
+                fieldLabel={t(`wizard.${label}`)}
                 className="tw-input tw-param-input"
-                type="number"
-                step={key === "fraction_removal" ? "0.01" : undefined}
                 value={draft.spectro[key]}
-                onChange={(e) =>
+                onValue={(n) =>
                   setDraft((d) => ({
                     ...d,
-                    spectro: { ...d.spectro, [key]: parseWizardNumber(e.target.value, d.spectro[key]) },
+                    spectro: { ...d.spectro, [key]: n },
                   }))
                 }
               />
@@ -319,20 +316,17 @@ export function TrainWizardSpectroStep({
                   ["test", "test"],
                 ] as const
               ).map(([key]) => (
-                <input
-                  key={key}
+                <WizardNumberInput
+                  key={`${fieldEpoch}-${key}`}
+                  fieldId={`spectro.${key}`}
+                  fieldLabel={key}
                   className="tw-input tw-param-input tw-split-num"
-                  type="number"
-                  step="0.01"
                   aria-label={key}
                   value={draft.spectro[key]}
-                  onChange={(e) =>
+                  onValue={(n) =>
                     setDraft((d) => ({
                       ...d,
-                      spectro: {
-                        ...d.spectro,
-                        [key]: parseWizardNumber(e.target.value, d.spectro[key]),
-                      },
+                      spectro: { ...d.spectro, [key]: n },
                     }))
                   }
                 />
@@ -360,8 +354,6 @@ export function TrainWizardSpectroStep({
         <p className="tw-estimate">
           {t("wizard.spectroEstimate", {
             snippets: est.snippets.toLocaleString(locale),
-            gb: est.gb,
-            minutes: est.minutes,
           })}
         </p>
       ) : null}

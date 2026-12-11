@@ -22,16 +22,17 @@ export function ensureIdentity(
   map: EquivalencesMap,
   selectedClassIds: string[],
 ): EquivalencesMap {
-  const out: EquivalencesMap = { ...map };
-  for (const id of selectedClassIds) {
-    if (!(id in out)) out[id] = id;
+  const selected = new Set(selectedClassIds);
+  const out: EquivalencesMap = {};
+  for (const [raw, canonical] of Object.entries(map)) {
+    const key = raw.trim();
+    const value = canonical.trim();
+    if (!key || !value || !selected.has(value)) continue;
+    // A selected class id is its own label. A file must not point it at another class.
+    if (selected.has(key) && key !== value) continue;
+    out[key] = value;
   }
-  // Drop identity rows for classes no longer selected; keep synonym→class if still selected.
-  for (const [raw, canonical] of Object.entries(out)) {
-    if (!selectedClassIds.includes(canonical)) {
-      delete out[raw];
-    }
-  }
+  for (const id of selectedClassIds) out[id] = id;
   return out;
 }
 
@@ -79,6 +80,16 @@ export function mapFromSynonymsByClass(
     }
   }
   return map;
+}
+
+/** Selected classes whose synonym field is empty. Identity `SS → SS` does not count. */
+export function selectedClassesMissingSynonym(
+  classes: readonly { id: string; selected: boolean }[],
+  map: EquivalencesMap,
+): string[] {
+  const selected = classes.filter((row) => row.selected).map((row) => row.id);
+  const byClass = synonymsByClassFromMap(map, selected);
+  return selected.filter((id) => (byClass[id] ?? []).length === 0);
 }
 
 export function countSynonymRules(map: EquivalencesMap): number {

@@ -29,6 +29,7 @@ import {
 import { pickDirectory } from "../platform/dialog";
 import { defaultProjectsRoot } from "../platform/fsPaths";
 import { isTauri } from "../platform/tauri";
+import { useSaveNotice } from "../ui/saveNotice";
 import { applyActiveProject } from "../workspace/project";
 
 type View = "studio" | "wizard";
@@ -70,6 +71,7 @@ export function useProjectWizardFlow({
   formatError,
 }: Options) {
   const { t } = useTranslation();
+  const { notifySaved } = useSaveNotice();
   const [view, setView] = useState<View>("studio");
   const [wizardFocus, setWizardFocus] = useState<ProjectFocus>("recognition");
   const [wizardName, setWizardName] = useState("");
@@ -224,7 +226,8 @@ export function useProjectWizardFlow({
         try {
           const check = await checkProjectNameAvailable(parent, name);
           if (!check.available) {
-            setWizardError(projectNameConflictMessage(t, name, check.conflicts));
+            setWizardError(null);
+            notifySaved(projectNameConflictMessage(t, name, check.conflicts));
             setBusy(false);
             return;
           }
@@ -273,11 +276,12 @@ export function useProjectWizardFlow({
       }
     } catch (err) {
       setWizardPhase("form");
-      setWizardError(
-        err instanceof ProjectNameTakenError
-          ? projectNameConflictMessage(t, name, err.conflicts)
-          : formatUserFacingErrorRequired(err, t),
-      );
+      if (err instanceof ProjectNameTakenError) {
+        setWizardError(null);
+        notifySaved(projectNameConflictMessage(t, name, err.conflicts));
+      } else {
+        setWizardError(formatUserFacingErrorRequired(err, t));
+      }
       setBusy(false);
     }
   }, [
@@ -291,6 +295,7 @@ export function useProjectWizardFlow({
     setBusy,
     setSelectedId,
     setTab,
+    notifySaved,
     sidecarOnline,
     t,
     trackJobInLab,

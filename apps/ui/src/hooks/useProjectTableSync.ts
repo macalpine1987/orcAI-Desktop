@@ -108,6 +108,7 @@ export function useProjectTableSync({
     async (id: string, syncMode: RecordingTableSyncMode) => {
       await runProjectRecordingTableSync(id, syncMode, {
         onJobCreated: trackJobInLab,
+        onJobUpdate: trackJobInLab,
         t,
       });
       const project = await loadDetail(id);
@@ -154,6 +155,7 @@ export function useProjectTableSync({
       try {
         await runProjectRecordingTableSync(detail.id, choice.mode, {
           onJobCreated: trackJobInLab,
+          onJobUpdate: trackJobInLab,
           t,
           extras: choice.extras,
         });

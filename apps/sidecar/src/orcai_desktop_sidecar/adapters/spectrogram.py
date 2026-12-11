@@ -128,7 +128,7 @@ def ensure_orcai_spectrogram_cached(
     """Ensure disk+RAM cache holds the full orcAI matrix (no PNG encode).
 
     Used to warm adjacent WAVs while browsing Results so the next switch
-    only slices + encodes a tile. Skipped when the long-WAV windowed path is on.
+    only slices + encodes a tile. Skipped for recordings longer than 20 minutes.
     """
     resolved = str(Path(wav_path).resolve())
     param_path = _resolve_parameter_path(orcai_parameter)
@@ -184,41 +184,16 @@ def _windowed_orcai_spectrogram_chunk(
     channel: int,
     orcai_parameter: dict[str, Any],
 ) -> np.ndarray:
-    """orcAI STFT of the viewport only (local quantiles). Does not persist a full npy."""
-    from librosa import load as librosa_load
-    from orcai.spectrogram import calculate_spectrogram, preprocess_spectrogram
+    """Viewport orcAI STFT with the file's fixed contrast. Does not persist a full npy."""
+    from orcai_desktop_sidecar.adapters.large_wav import render_window_with_contrast
 
-    from orcai_desktop_sidecar.adapters.spectrogram_render import (
-        spectrogram_parameter_section,
-    )
-
-    spec_p = spectrogram_parameter_section(orcai_parameter)
-    sr = float(spec_p.get("sampling_rate", 48_000))
-    nfft = int(spec_p.get("nfft", spec_p.get("n_fft", 512)))
-    pad = nfft / sr if sr > 0 else 0.01
-    duration = float(get_wav_meta(wav_path)["duration_sec"])
-    load_t0 = max(0.0, float(t0) - pad)
-    load_t1 = min(duration, float(t1) + pad)
-    load_dur = max(load_t1 - load_t0, nfft / sr if sr > 0 else 0.05)
-    y, _ = librosa_load(
+    return render_window_with_contrast(
         wav_path,
-        sr=sr,
-        offset=load_t0,
-        duration=load_dur,
-        mono=False,
+        t0=t0,
+        t1=t1,
+        channel=channel,
+        spectrogram_parameter=orcai_parameter,
     )
-    spectrogram, frequencies, times = calculate_spectrogram(
-        y,
-        int(channel),
-        spec_p,
-    )
-    spectrogram, _frequencies = preprocess_spectrogram(
-        spectrogram, frequencies, spec_p
-    )
-    times = np.asarray(times, dtype=np.float64) + load_t0
-    spec = np.asarray(spectrogram, dtype=np.float32)
-    i0, i1 = _slice_time_range(times, t0, t1)
-    return spec[i0:i1, :]
 
 
 def _load_orcai_spectrogram_chunk(
@@ -233,7 +208,7 @@ def _load_orcai_spectrogram_chunk(
     """Viewport slice of orcAI ``make_spectrogram``.
 
     Default: full-file matrix (exact global contrast) via disk/RAM cache.
-    ``windowed`` + long WAV: viewport STFT only (local contrast).
+    Long WAV: viewport STFT stretched with contrast estimated once for the file.
     """
     resolved = str(Path(wav_path).resolve())
     param = _read_orcai_parameter(orcai_parameter_path)
@@ -300,10 +275,12 @@ def _load_power_chunk(
 
 
 def clear_spectrogram_cache() -> None:
+    from orcai_desktop_sidecar.adapters.large_wav import clear_file_contrast_cache
     from orcai_desktop_sidecar.adapters.spectrogram_cache import (
         clear_disk_and_ram_cache,
     )
 
+    clear_file_contrast_cache()
     clear_disk_and_ram_cache()
 
 

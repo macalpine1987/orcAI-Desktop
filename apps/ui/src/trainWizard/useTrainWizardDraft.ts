@@ -13,6 +13,7 @@ import {
   splitSumOk,
 } from "./defaults";
 import { planForDraft } from "./plan";
+import { withPlanEstimates, type PlanWork } from "./planCommands";
 import { useWizardCliPreview } from "./useWizardCliPreview";
 import {
   type TrainScenario,
@@ -75,7 +76,6 @@ export function useTrainWizardDraft({
   const [notice, setNotice] = useState<string | null>(null);
   const [colorPickerFor, setColorPickerFor] = useState<string | null>(null);
   const [modelDirTaken, setModelDirTaken] = useState(false);
-  const [synonymsOpen, setSynonymsOpen] = useState(false);
   const [hpsOpen, setHpsOpen] = useState(false);
   const [paramsJsonOpen, setParamsJsonOpen] = useState(false);
   const [snippetCalcOpen, setSnippetCalcOpen] = useState(false);
@@ -86,6 +86,7 @@ export function useTrainWizardDraft({
   const {
     equivalencesGenRef,
     synonymRuleCount,
+    equivalencesFileExists,
     persistEquivalences,
     synonymsByClass,
     commitClassSynonyms,
@@ -190,20 +191,8 @@ export function useTrainWizardDraft({
     [draft.classes],
   );
 
-  const planFull = useMemo(() => planForDraft(draft, { prepOnly: false }), [draft]);
-  const planPrep = useMemo(() => planForDraft(draft, { prepOnly: true }), [draft]);
-  const planEtaTotalMin = useMemo(
-    () => planFull.reduce((s, c) => s + c.etaMin, 0),
-    [planFull],
-  );
-  const rareClass = useMemo(() => {
-    const selected = draft.classes.filter((c) => c.selected);
-    if (!selected.length) return null;
-    const sorted = [...selected].sort((a, b) => a.count - b.count);
-    const rare = sorted[0]!;
-    if (rare.count >= 200) return null;
-    return rare;
-  }, [draft.classes]);
+  const planShape = useMemo(() => planForDraft(draft, { prepOnly: false }), [draft]);
+  const planPrepShape = useMemo(() => planForDraft(draft, { prepOnly: true }), [draft]);
   const freqOk =
     draft.spectro.freq_low >= 0 &&
     draft.spectro.freq_high <= 24000 &&
@@ -211,8 +200,8 @@ export function useTrainWizardDraft({
   const paramsOk = splitSumOk(draft.spectro) && freqOk;
   const { cmdPreview, cliCopied, onCopyCli } = useWizardCliPreview({
     draft,
-    planFull,
-    planPrep,
+    planFull: planShape,
+    planPrep: planPrepShape,
     finetuneLoadFrom: finetuneLock?.path,
     clipboardFailedMessage: t("common.clipboardFailed"),
     onClipboardError: setError,
@@ -243,12 +232,38 @@ export function useTrainWizardDraft({
     });
   }, [draft.step, projectDir]);
 
-  const { snippetInventory } = useTrainWizardSnippetEstimate({
+  const { snippetInventory, trainSnippets, planSnippets } = useTrainWizardSnippetEstimate({
     projectId,
     draft,
     draftRef,
     sidecarPhase,
   });
+  const planWork = useMemo<PlanWork>(
+    () => ({
+      model: draft.model,
+      spectro: draft.spectro,
+      hps: draft.hps,
+      calls: draft.classes.length
+        ? draft.classes.filter((row) => row.selected).length
+        : null,
+      testAfterTrain: draft.testAfterTrain,
+      nUnfilteredTestSnippets: draft.nUnfilteredTestSnippets,
+      snippets: planSnippets,
+    }),
+    [draft, planSnippets],
+  );
+  const planFull = useMemo(
+    () => withPlanEstimates(planShape, planWork),
+    [planShape, planWork],
+  );
+  const planPrep = useMemo(
+    () => withPlanEstimates(planPrepShape, planWork),
+    [planPrepShape, planWork],
+  );
+  const planEtaTotalMin = useMemo(
+    () => planFull.reduce((sum, command) => sum + command.etaMin, 0),
+    [planFull],
+  );
 
   const canNext = (): boolean =>
     canNextWizard({
@@ -341,8 +356,6 @@ export function useTrainWizardDraft({
     colorPickerFor,
     setColorPickerFor,
     modelDirTaken,
-    synonymsOpen,
-    setSynonymsOpen,
     hpsOpen,
     setHpsOpen,
     paramsJsonOpen,
@@ -350,6 +363,7 @@ export function useTrainWizardDraft({
     snippetCalcOpen,
     setSnippetCalcOpen,
     snippetInventory,
+    trainSnippets,
     catalogModels,
     annotationExampleIds,
     finetuneApplyStatus,
@@ -369,13 +383,13 @@ export function useTrainWizardDraft({
     planFull,
     planPrep,
     planEtaTotalMin,
-    rareClass,
     paramsOk,
     cmdPreview,
     cliCopied,
     onCopyCli,
     go,
     synonymRuleCount,
+    equivalencesFileExists,
     persistEquivalences,
     synonymsByClass,
     commitClassSynonyms,

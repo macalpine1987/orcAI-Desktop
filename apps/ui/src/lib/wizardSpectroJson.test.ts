@@ -3,6 +3,7 @@ import {
   draftToParameterJson,
   emptyDraft,
   parseParameterIntoDraft,
+  commitWizardNumber,
   parseWizardNumber,
 } from "../trainWizard/defaults";
 
@@ -13,6 +14,14 @@ describe("wizard spectro number input / JSON", () => {
     expect(parseWizardNumber("-", 0.5)).toBe(0.5);
     expect(parseWizardNumber("0,99", 0)).toBeCloseTo(0.99);
     expect(parseWizardNumber("1024", 512)).toBe(1024);
+  });
+
+  it("commitWizardNumber accepts a finished replacement and skips a blank field", () => {
+    expect(commitWizardNumber("")).toBeNull();
+    expect(commitWizardNumber("0.")).toBeNull();
+    expect(commitWizardNumber("-")).toBeNull();
+    expect(commitWizardNumber("0,25")).toBeCloseTo(0.25);
+    expect(commitWizardNumber("256")).toBe(256);
   });
 
   it("round-trips spectro + snippets into orcAI parameter shape", () => {

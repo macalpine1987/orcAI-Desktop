@@ -1,7 +1,12 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { renderWithProviders } from "../test/render";
 import { PredictResultsClassSidebar } from "./PredictResultsClassSidebar";
+
+const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "../styles");
 
 const noop = () => undefined;
 
@@ -196,6 +201,20 @@ describe("PredictResultsClassSidebar · probability floor C", () => {
     ) as HTMLInputElement | null;
     expect(off?.checked).toBe(false);
     expect(off?.disabled).toBe(false);
+    const predictCss = readFileSync(join(stylesDir, "analysis-lab-predict.css"), "utf8");
+    expect(predictCss).toContain(
+      ".predict-results-class-row.is-off .predict-results-class-check",
+    );
+    expect(predictCss).toMatch(
+      /\.predict-results-class-row\.is-off \.predict-results-class-check \{[^}]*background-color: #f0f0f2;/,
+    );
+    const filterCss = readFileSync(join(stylesDir, "analysis-lab-filter.css"), "utf8");
+    expect(filterCss).toMatch(
+      /\.predict-results-classes-chip\.is-off \.predict-results-classes-chip-check \{[^}]*background-color: #f0f0f2;/,
+    );
+    expect(filterCss).not.toMatch(
+      /\.predict-results-classes-chip\.is-off \{\s*opacity:/,
+    );
     unmount();
   });
 });

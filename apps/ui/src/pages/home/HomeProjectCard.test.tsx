@@ -90,8 +90,9 @@ describe("HomeProjectCard · B-01/B-02", () => {
     }
   });
 
-  it("Open folder has icon and reveals project path; Change navigates", () => {
+  it("Open folder has icon and reveals project path; Change project picks a folder", () => {
     const onChange = vi.fn();
+    const onSwitch = vi.fn();
     const { container, unmount } = renderWithProviders(
       <HomeProjectCard
         projectName="Demo"
@@ -103,10 +104,11 @@ describe("HomeProjectCard · B-01/B-02", () => {
         tableSyncStatus={null}
         engineReady
         onChangeProject={onChange}
+        onSwitchProject={onSwitch}
       />,
     );
     const openBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      /Open folder|Открыть папку/i.test(b.textContent ?? ""),
+      /Open project folder|Открыть папку проекта/i.test(b.textContent ?? ""),
     );
     expect(openBtn).toBeTruthy();
     expect(openBtn?.querySelector("svg")).toBeTruthy();
@@ -116,14 +118,15 @@ describe("HomeProjectCard · B-01/B-02", () => {
     expect(revealInFileManager).toHaveBeenCalledWith("/tmp/demo");
 
     const changeBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      /Go|Перейти/i.test(b.textContent ?? ""),
+      /Change project|Сменить проект/i.test(b.textContent ?? ""),
     );
     expect(changeBtn).toBeTruthy();
     expect((changeBtn as HTMLButtonElement).disabled).toBe(false);
     act(() => {
       changeBtn?.click();
     });
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
     unmount();
   });
 
@@ -143,7 +146,7 @@ describe("HomeProjectCard · B-01/B-02", () => {
       />,
     );
     const changeBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      /Go|Перейти/i.test(b.textContent ?? ""),
+      /Change project|Сменить проект/i.test(b.textContent ?? ""),
     ) as HTMLButtonElement;
     expect(changeBtn.disabled).toBe(true);
     act(() => {
@@ -154,6 +157,7 @@ describe("HomeProjectCard · B-01/B-02", () => {
   });
 
   it("empty project shows empty copy without sync indicator", () => {
+    const onOpen = vi.fn();
     const { container, unmount } = renderWithProviders(
       <HomeProjectCard
         projectName={null}
@@ -163,11 +167,18 @@ describe("HomeProjectCard · B-01/B-02", () => {
         predicted={null}
         activeModelLabel={null}
         tableSyncStatus={null}
-        onChangeProject={vi.fn()}
+        onChangeProject={onOpen}
       />,
     );
     expect(container.querySelector(".home-project-table-status")).toBeNull();
     expect(container.textContent).toMatch(/No project selected|Проект не выбран/i);
+    const openBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      /Open project|Открыть проект/i.test(b.textContent ?? ""),
+    );
+    act(() => {
+      openBtn?.click();
+    });
+    expect(onOpen).toHaveBeenCalledTimes(1);
     unmount();
   });
 

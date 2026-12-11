@@ -121,8 +121,37 @@ export function predictNavInactive(
   return focus === "training";
 }
 
+/**
+ * Recognition stays in the menu, but is not clickable until the active
+ * project has an orcAI parameter file. Unknown (`null`) does not lock the
+ * item: the shell has not read the project yet. No project is the other gate.
+ */
+export function predictNavNeedsInit(workspace: {
+  activeProjectId: string | null;
+  projectDir: string | null;
+  activeProjectInitialized?: boolean | null;
+}): boolean {
+  if (!hasActiveProject(workspace)) return false;
+  return workspace.activeProjectInitialized === false;
+}
+
 export function predictNavInactiveForWorkspace(
-  workspace: ShellFocusInput,
+  workspace: ShellFocusInput & { activeProjectInitialized?: boolean | null },
 ): boolean {
-  return predictNavInactive(resolveShellFocus(workspace));
+  return (
+    predictNavInactive(resolveShellFocus(workspace)) ||
+    predictNavNeedsInit(workspace)
+  );
+}
+
+/**
+ * Recognition and Training stay visible, but are not clickable until
+ * `recording_table.csv` has a data row. A count that has not been read yet
+ * does not lock the item.
+ */
+export function navNeedsRecordingRow(
+  tableRows: number | null | undefined,
+): boolean {
+  if (tableRows == null || !Number.isFinite(tableRows)) return false;
+  return tableRows < 1;
 }

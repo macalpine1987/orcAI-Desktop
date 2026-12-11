@@ -25,12 +25,21 @@ describe("T-13 settings integration gate · / m17 / m31", () => {
     expect(panel).toContain("settings-runtime-grid");
     expect(panel).toContain("SettingsPathsPanel");
     expect(panel).toContain("settings.runtimeAutostart");
-    expect(panel).toContain("settings.largeWavOptimize");
+    expect(panel).not.toContain("settings.largeWavOptimize");
     expect(panel).toContain("settings.showSpectrogram");
     expect(panel).toContain("settings.analysisDisplayTitle");
     expect(panel).toContain("settings-studio-inset");
-    expect(panel).toContain("disabled={!showSpectrogram}");
-    expect(panel).toContain("showSpectrogram && largeWavOptimize");
+    const css = read("styles/settings-interface.css");
+    expect(css).toMatch(
+      /\.settings-studio-inset\s*\{[^}]*padding:\s*0\.55rem 0 0\.35rem/s,
+    );
+    expect(css).toMatch(
+      /\.settings-studio-inset \.settings-interface-row\s*\{[^}]*margin-right:\s*-1px/s,
+    );
+    expect(css).toMatch(
+      /\.settings-studio-inset \.settings-interface-row-label\s*\{[^}]*padding-left:\s*0\.75rem/s,
+    );
+    expect(panel).not.toContain("largeWavOptimize");
     expect(panel).not.toContain("settings.sidecarPort");
     expect(panel).not.toContain("settings.closeWindow");
     expect(panel).not.toContain("closeWindowHide");
@@ -39,7 +48,7 @@ describe("T-13 settings integration gate · / m17 / m31", () => {
     expect(panel).not.toContain("settings.persistJobLogs");
     expect(panel).not.toContain("settings.jobExportEncoding");
     expect(panel).toContain("settings.compute");
-    expect(panel).toContain("disabled={!showSpectrogram}");
+    expect(panel).not.toContain("disabled={!showSpectrogram}");
     expect(panel).not.toContain("settings.computeNote");
     expect(panel).not.toContain("formatAcceleratorDetail");
     expect(panel).not.toContain("runtimeEngineFooter");
@@ -71,6 +80,13 @@ describe("T-13 settings integration gate · / m17 / m31", () => {
     expect(panel).not.toContain("PROJECT_SPECTROGRAMS_SEGMENT");
     expect(panel).not.toContain('"/models"');
     expect(panel).not.toContain("joinFsPath(");
+    const css = read("styles/settings-interface.css");
+    expect(css).toMatch(
+      /\.settings-paths-card \.settings-path-btn\s*\{[^}]*border-radius:\s*999px/,
+    );
+    expect(css).toMatch(
+      /\.settings-paths-card \.settings-path-btn\.settings-path-btn-danger\s*\{[^}]*#fecaca/,
+    );
 
     const fsPaths = read("platform/fsPaths.ts");
     expect(fsPaths).toContain('@tauri-apps/api/path');
@@ -134,7 +150,6 @@ describe("T-13 settings integration gate · / m17 / m31", () => {
       "projectsRoot",
       "spectrogramCacheDir",
       "jobLogsDir",
-      "largeWavOptimize",
       "showSpectrogram",
     ]) {
       expect(storage, field).toContain(field);
@@ -154,15 +169,12 @@ describe("T-13 settings integration gate · / m17 / m31", () => {
       read("preferences/storage.ts"),
     ].join("\n");
     expect(ctx).toContain("setLiveLogVerbosity");
-    expect(ctx).toContain("setLiveLargeWavOptimize");
+    expect(ctx).not.toContain("setLiveLargeWavOptimize");
     expect(ctx).toContain("savePredictSettings");
     expect(ctx).toContain("setLogVerbosity");
     expect(ctx).toContain("eraseStoredPreferences");
-    // Turning spectrogram off must clear long-WAV optimize (table-hero has no tiles).
-    expect(ctx).toMatch(
-      /setShowSpectrogram[\s\S]*if \(!enabled\)[\s\S]*largeWavOptimize:\s*false/,
-    );
-    expect(ctx).toContain("resolveLargeWavOptimize");
+    expect(ctx).not.toContain("largeWavOptimize");
+    expect(ctx).not.toContain("resolveLargeWavOptimize");
     expect(ctx).not.toContain("maxConcurrentJobs");
     expect(ctx).not.toContain("jobExportEncoding");
 
@@ -183,11 +195,14 @@ describe("T-13 settings integration gate · / m17 / m31", () => {
     );
 
     const runtimePanel = read("pages/settings/SettingsRuntimePanel.tsx");
+    const deviceChange = read("lib/computeDeviceChange.ts");
+    expect(runtimePanel).toContain("applyComputeDeviceChange");
+    expect(runtimePanel).toContain("sidecarPhase");
     // Persist CPU/GPU intent before restart; rollback preference on failure.
-    expect(runtimePanel).toContain("setComputeDevice(device)");
-    expect(runtimePanel).toContain("setComputeDevice(previous)");
-    expect(runtimePanel).toMatch(
-      /setComputeDevice\(device\);[\s\S]*restartRuntimeForComputeDevice\(device\)/,
+    expect(deviceChange).toContain("setComputeDevice(args.device)");
+    expect(deviceChange).toContain("setComputeDevice(args.current)");
+    expect(deviceChange).toMatch(
+      /setComputeDevice\(args\.device\);[\s\S]*restart\(args\.device\)/,
     );
   });
 
@@ -242,7 +257,6 @@ describe("T-13 settings integration gate · / m17 / m31", () => {
       const raw = readFileSync(join(uiSrc, "../public/locales", loc), "utf8");
       for (const key of [
         '"runtimeAutostart"',
-        '"largeWavOptimize"',
         '"showSpectrogram"',
         '"pathProjects"',
         '"pathData"',

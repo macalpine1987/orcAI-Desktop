@@ -137,7 +137,7 @@ export function TrainWizardParamsJsonModal({
           <div className="tw-syn-modal-foot tw-params-json-foot">
             <button
               type="button"
-              className="pp-btn pp-btn-preset"
+              className="ps-btn"
               disabled={disabled}
               onClick={() => void onCopy()}
             >
@@ -145,19 +145,19 @@ export function TrainWizardParamsJsonModal({
             </button>
             <button
               type="button"
-              className="pp-btn pp-btn-preset"
-              disabled={disabled}
-              onClick={() => void run(onSave)}
-            >
-              {t("wizard.paramsJsonSave")}
-            </button>
-            <button
-              type="button"
-              className="pp-btn pp-btn-preset"
+              className="ps-btn"
               disabled={disabled}
               onClick={() => void run(onReveal)}
             >
               {t("wizard.paramsJsonReveal")}
+            </button>
+            <button
+              type="button"
+              className="ps-btn ps-btn-primary"
+              disabled={disabled}
+              onClick={() => void run(onSave)}
+            >
+              {t("wizard.paramsJsonSave")}
             </button>
           </div>
         </div>

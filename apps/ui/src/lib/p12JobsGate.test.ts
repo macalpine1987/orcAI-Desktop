@@ -29,7 +29,18 @@ describe("static gate · Jobs + console", () => {
       expect(text, key).toContain(key);
     }
     expect(text).toContain("useJobsList()");
+    const css = readFileSync(join(uiSrc, "styles/jobs-console.css"), "utf8");
+    expect(css).toMatch(
+      /\.jobs-toolbar-actions \.predict-results-page-btn,[\s\S]*?border-radius:\s*999px/,
+    );
+    expect(css).toContain("--m16-gap-toolbar-table: 0.75rem");
+    expect(text).toContain("jobs-filter-capsule");
+    expect(css).toMatch(
+      /\.jobs-work-panel \.jobs-filter-capsule\.predict-tabs-m03\s*\{[^}]*border-radius:\s*999px/s,
+    );
     expect(text).toContain("clearAllJobs(projectDir)");
+    expect(text).toContain("IconCross");
+    expect(text).not.toContain("IconTrash");
   });
 
   it("LabDock exposes four console tabs and m26/m27 layout", () => {

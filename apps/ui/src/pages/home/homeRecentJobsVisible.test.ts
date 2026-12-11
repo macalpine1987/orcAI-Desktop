@@ -54,6 +54,65 @@ describe("homeRecentJobsVisibleCount", () => {
     ).toBe(5);
   });
 
+  it("counts a last row whose separator is only in the stride", () => {
+    // 4 rows of 34px plus 3 separators of 1px, stride 35: exact fit must stay 4.
+    const head = 28;
+    const row = 34;
+    const border = 1;
+    const pitch = row + border;
+    const panel = head + 4 * row + 3 * border;
+    expect(
+      homeRecentJobsVisibleCount({
+        panelHeightPx: panel,
+        dockCollapsed: true,
+        jobCount: 10,
+        headHeightPx: head,
+        rowHeightPx: pitch,
+      }),
+    ).toBe(3);
+    expect(
+      homeRecentJobsVisibleCount({
+        panelHeightPx: panel,
+        dockCollapsed: true,
+        jobCount: 10,
+        headHeightPx: head,
+        rowHeightPx: pitch,
+        rowSlackPx: border,
+      }),
+    ).toBe(4);
+    // One pixel short of the fourth row stays at 3.
+    expect(
+      homeRecentJobsVisibleCount({
+        panelHeightPx: panel - 1,
+        dockCollapsed: true,
+        jobCount: 10,
+        headHeightPx: head,
+        rowHeightPx: pitch,
+        rowSlackPx: border,
+      }),
+    ).toBe(3);
+  });
+
+  it("uses a measured row when the 34px estimate leaves a gap for one more", () => {
+    // Default 34px row: floor((160 - 28) / 34) = 3, with leftover space.
+    expect(
+      homeRecentJobsVisibleCount({
+        panelHeightPx: 160,
+        dockCollapsed: true,
+        jobCount: 10,
+      }),
+    ).toBe(3);
+    expect(
+      homeRecentJobsVisibleCount({
+        panelHeightPx: 160,
+        dockCollapsed: true,
+        jobCount: 10,
+        headHeightPx: 24,
+        rowHeightPx: 32,
+      }),
+    ).toBe(4);
+  });
+
   it("QA-L1: expanded dock also fits panel height (no dual-mode MAX bypass)", () => {
     expect(
       homeRecentJobsVisibleCount({

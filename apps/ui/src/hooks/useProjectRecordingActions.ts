@@ -1,34 +1,29 @@
 import {
   type Dispatch,
-  type MutableRefObject,
   type SetStateAction,
   useCallback,
   useRef,
-  useState,
 } from "react";
 import type { TFunction } from "i18next";
 import type { JobRecord } from "../api/jobs";
 import {
   deleteProjectAnnotations,
   deleteProjectRecordings,
-  importProjectAnnotations,
   setProjectRecordingChannel,
-  type ImportAnnotationsResult,
   type ProjectRecord,
   type ProjectRecordingTable,
 } from "../api/projects";
+import { setFileChangeEpisode } from "../lib/fileChangeEpisode";
 import { formatPartialImportError, runProjectAudioImportJob } from "../lib/importProjectAudio";
+import { runProjectAnnotationsImportJob } from "../lib/importProjectAnnotations";
+import { importJobDoneCount, importJobPathTotal } from "../lib/importJobProgress";
 import { formatProjectError } from "../lib/projectErrors";
+import { flushChannelWrite, queueChannelWrite, type ChannelWrite } from "../lib/recordingChannelWrite";
+import { useLabJobOptional } from "../lab/LabJobContext";
 import {
   prepareAnnotationImportDropPaths,
   prepareWavImportDropPaths,
 } from "../lib/prepareImportDropPaths";
-import {
-  applyImportAudioLogToItems,
-  buildImportQueueItems,
-  patchImportItem,
-  type ProjectImportQueueState,
-} from "../lib/projectImportQueue";
 import {
   recordingTableSyncModeAfterAdd,
   recordingTableSyncModeAfterDelete,
@@ -59,23 +54,8 @@ type Options = {
   trackJobInLab: (job: JobRecord) => void;
   notifySaved: (message: string) => void;
   notifyHeaderError: (message: string) => void;
-  dismissHeaderError: () => void;
+  notifyHeaderInfo: (message: string) => void;
 };
-
-function emptyAnnResult(projectId: string): ImportAnnotationsResult {
-  return {
-    project_id: projectId,
-    imported: [],
-    failed: [],
-    imported_count: 0,
-    paired_count: 0,
-    unpaired_imported_count: 0,
-    unpaired_count: 0,
-    unpaired: [],
-    annotations_dir: "",
-    added_calls: [],
-  };
-}
 
 export function useProjectRecordingActions({
   t,
@@ -99,25 +79,11 @@ export function useProjectRecordingActions({
   trackJobInLab,
   notifySaved,
   notifyHeaderError,
-  dismissHeaderError,
+  notifyHeaderInfo,
 }: Options) {
-  const [importQueue, setImportQueue] = useState<ProjectImportQueueState | null>(
-    null,
-  );
-  const cancelImportRef = useRef(false);
-
-  const dismissImportQueue = useCallback(() => {
-    setImportQueue(null);
-    // Close the import error the same way WAV dismiss does (banner + header chip).
-    setError(null);
-    dismissHeaderError();
-  }, [dismissHeaderError, setError]);
-
-  const cancelImportQueue = useCallback(() => {
-    cancelImportRef.current = true;
-    setImportQueue((prev) => (prev ? { ...prev, cancelling: true } : prev));
-  }, []);
-
+  const channelWrites = useRef(new Map<string, ChannelWrite>());
+  const lab = useLabJobOptional();
+  const presentedImportId = useRef<string | null>(null);
   /**
    * Import failures → dismissible header chip (same path as WAV duplicates /
    * wrong-format notices). Never leave a sticky undismissable page banner.
@@ -132,6 +98,28 @@ export function useProjectRecordingActions({
     [notifyHeaderError, setError],
   );
 
+  const publishImportJob = useCallback(
+    (job: JobRecord, statusKey: string) => {
+      trackJobInLab(job);
+      presentedImportId.current = job.id;
+      lab?.presentJob(job.id, job.status);
+      const total = importJobPathTotal(job);
+      if (total <= 0) return;
+      setFileChangeEpisode({
+        statusKey,
+        done: importJobDoneCount(job, total),
+        total,
+      });
+    },
+    [lab, trackJobInLab],
+  );
+
+  const showPresentedImport = useCallback(() => {
+    const id = presentedImportId.current;
+    if (!id) return;
+    lab?.presentJob(id, "completed");
+  }, [lab]);
+
   const importWavPaths = async (paths: string[]) => {
     if (!detail || !canModify) return;
     const { paths: wavs, notice } = await prepareWavImportDropPaths(paths, t);
@@ -141,72 +129,21 @@ export function useProjectRecordingActions({
     if (wavs.length === 0) return;
     if (!beginBusy()) return;
     setError(null);
-    cancelImportRef.current = false;
-    setImportQueue({
-      kind: "wav",
-      items: buildImportQueueItems(wavs),
-      jobId: null,
-      cancelling: false,
+    setFileChangeEpisode({
+      statusKey: "lab.importAudioRunning",
+      done: 0,
+      total: wavs.length,
     });
     try {
       const result = await runProjectAudioImportJob(detail.id, wavs, {
-        onJobCreated: (job) => {
-          trackJobInLab(job);
-          setImportQueue((prev) =>
-            prev && prev.kind === "wav" ? { ...prev, jobId: job.id } : prev,
-          );
-        },
-        onJobUpdate: (job) => {
-          setImportQueue((prev) => {
-            if (!prev || prev.kind !== "wav") return prev;
-            return {
-              ...prev,
-              items: applyImportAudioLogToItems(prev.items, job.log),
-            };
-          });
-        },
-        shouldCancel: () => cancelImportRef.current,
+        onJobCreated: (job) => publishImportJob(job, "lab.importAudioRunning"),
+        onJobUpdate: (job) => publishImportJob(job, "lab.importAudioRunning"),
         t,
       });
       const failedRows = result.failed ?? [];
       if (failedRows.length) {
         const partial = formatPartialImportError(failedRows, t);
         reportImportFailure(notice ? `${notice}\n${partial}` : partial);
-        setImportQueue((prev) => {
-          if (!prev || prev.kind !== "wav") return prev;
-          let items = prev.items;
-          for (const fail of failedRows) {
-            items = patchImportItem(items, fail.path, {
-              status: "error",
-              error: fail.error,
-            });
-          }
-          const okNames = new Set(
-            (result.imported ?? []).map((row) => row.name.toLocaleLowerCase()),
-          );
-          items = items.map((it) => {
-            if (it.status === "error") return it;
-            if (okNames.has(it.name.toLocaleLowerCase())) {
-              return { ...it, status: "done" as const, error: undefined };
-            }
-            if (it.status === "queued" || it.status === "running") {
-              return { ...it, status: "done" as const };
-            }
-            return it;
-          });
-          return { ...prev, items, cancelling: false };
-        });
-      } else {
-        setImportQueue((prev) => {
-          if (!prev || prev.kind !== "wav") return prev;
-          return {
-            ...prev,
-            cancelling: false,
-            items: prev.items.map((it) =>
-              it.status === "error" ? it : { ...it, status: "done" as const },
-            ),
-          };
-        });
       }
       const project = await loadDetail(detail.id);
       await syncAfterChange({
@@ -215,28 +152,11 @@ export function useProjectRecordingActions({
         markStaleNotice: true,
       });
     } catch (err) {
-      const msg = formatProjectError(err, t);
-      reportImportFailure(msg);
-      setImportQueue((prev) =>
-        prev
-          ? {
-              ...prev,
-              cancelling: false,
-              items: prev.items.map((it) =>
-                it.status === "queued" || it.status === "running"
-                  ? {
-                      ...it,
-                      status: "error" as const,
-                      error: msg,
-                    }
-                  : it,
-              ),
-            }
-          : prev,
-      );
+      reportImportFailure(formatProjectError(err, t));
     } finally {
+      showPresentedImport();
+      setFileChangeEpisode(null);
       endBusy();
-      cancelImportRef.current = false;
     }
   };
 
@@ -264,131 +184,51 @@ export function useProjectRecordingActions({
     }
     if (!beginBusy()) return;
     setError(null);
-    cancelImportRef.current = false;
-    setImportQueue({
-      kind: "annotations",
-      items: buildImportQueueItems(txts),
-      jobId: null,
-      cancelling: false,
+    setFileChangeEpisode({
+      statusKey: "lab.importAnnotationsRunning",
+      done: 0,
+      total: txts.length,
     });
 
-    const aggregate = emptyAnnResult(detail.id);
-    const addedCalls = new Set<string>();
-
     try {
-      for (const path of txts) {
-        if (cancelImportRef.current) break;
-        setImportQueue((prev) => {
-          if (!prev || prev.kind !== "annotations") return prev;
-          return {
-            ...prev,
-            items: patchImportItem(prev.items, path, {
-              status: "running",
-              error: undefined,
-            }),
-          };
-        });
-        try {
-          const result = await importProjectAnnotations(detail.id, [path]);
-          aggregate.imported.push(...(result.imported ?? []));
-          aggregate.failed.push(...(result.failed ?? []));
-          aggregate.imported_count =
-            (aggregate.imported_count ?? 0) + (result.imported_count ?? 0);
-          aggregate.paired_count =
-            (aggregate.paired_count ?? 0) + (result.paired_count ?? 0);
-          aggregate.unpaired_imported_count =
-            (aggregate.unpaired_imported_count ?? 0) +
-            (result.unpaired_imported_count ?? 0);
-          aggregate.unpaired_count = result.unpaired_count ?? 0;
-          aggregate.unpaired = result.unpaired ?? [];
-          aggregate.annotations_dir =
-            result.annotations_dir || aggregate.annotations_dir;
-          for (const c of result.added_calls ?? []) addedCalls.add(c);
-
-          const row = result.imported?.[0];
-          const failedRow = result.failed?.[0];
-          if (failedRow) {
-            setImportQueue((prev) => {
-              if (!prev || prev.kind !== "annotations") return prev;
-              return {
-                ...prev,
-                items: patchImportItem(prev.items, path, {
-                  status: "error",
-                  error: failedRow.error,
-                }),
-              };
-            });
-          } else {
-            setImportQueue((prev) => {
-              if (!prev || prev.kind !== "annotations") return prev;
-              return {
-                ...prev,
-                items: patchImportItem(prev.items, path, {
-                  status: "done",
-                  paired: row ? row.paired === "1" : null,
-                }),
-              };
-            });
-          }
-        } catch (err) {
-          const msg = formatProjectError(err, t);
-          aggregate.failed.push({ path, error: msg });
-          setImportQueue((prev) => {
-            if (!prev || prev.kind !== "annotations") return prev;
-            return {
-              ...prev,
-              items: patchImportItem(prev.items, path, {
-                status: "error",
-                error: msg,
-              }),
-            };
-          });
-        }
-      }
-
-      const wasCancelled = cancelImportRef.current;
-      // Mirror WAV catch: settle leftover queued/running so Dismiss always appears.
-      setImportQueue((prev) => {
-        if (!prev || prev.kind !== "annotations") return prev;
-        const cancelled = wasCancelled || prev.cancelling;
-        return {
-          ...prev,
-          cancelling: false,
-          items: prev.items.map((it) =>
-            it.status === "queued" || it.status === "running"
-              ? {
-                  ...it,
-                  status: "error" as const,
-                  error: cancelled ? "cancelled" : (it.error ?? "failed"),
-                }
-              : it,
-          ),
-        };
+      const result = await runProjectAnnotationsImportJob(detail.id, txts, {
+        onJobCreated: (job) =>
+          publishImportJob(job, "lab.importAnnotationsRunning"),
+        onJobUpdate: (job) =>
+          publishImportJob(job, "lab.importAnnotationsRunning"),
+        t,
       });
 
-      if (aggregate.failed.length) {
-        const partial = formatPartialImportError(aggregate.failed, t);
+      if (result.failed.length) {
+        const partial = formatPartialImportError(result.failed, t);
         reportImportFailure(notice ? `${notice}\n${partial}` : partial);
       }
-      if (aggregate.imported_count > 0) {
+      if (result.imported_count > 0) {
         const importedNote = t("projects.studio.annotations.importResult", {
-          imported: aggregate.imported_count,
-          unpaired: aggregate.unpaired_imported_count,
+          imported: result.imported_count,
+          unpaired: result.unpaired_imported_count ?? 0,
         });
-        const labels = [...addedCalls];
-        notifySaved(
-          labels.length
-            ? `${importedNote} ${t("projects.studio.annotations.callsAdded", {
-                labels: labels.join(", "),
-              })}`
-            : importedNote,
-        );
-      } else if (!aggregate.failed.length && !notice) {
+        const labels = result.added_calls ?? [];
+        const saved = labels.length
+          ? `${importedNote} ${t("projects.studio.annotations.callsAdded", {
+              labels: labels.join(", "),
+            })}`
+          : importedNote;
+        const unpairedInBatch = result.unpaired_imported_count ?? 0;
+        if (unpairedInBatch > 0) {
+          notifyHeaderInfo(
+            `${saved} ${t("projects.studio.annotations.unpairedHint", {
+              count: unpairedInBatch,
+            })}`,
+          );
+        } else {
+          notifySaved(saved);
+        }
+      } else if (!result.failed.length && !notice) {
         reportImportFailure(t("projects.studio.annotations.noneImported"));
       }
 
-      // All-fail (e.g. every file a duplicate): same as WAV throw path — no post-sync.
-      if (aggregate.imported_count === 0 && aggregate.failed.length > 0) {
+      if (result.imported_count === 0 && result.failed.length > 0) {
         return;
       }
 
@@ -396,33 +236,15 @@ export function useProjectRecordingActions({
       await syncAfterChange({
         project,
         mode: recordingTableSyncModeAfterAdd(project),
-        wantSync: aggregate.imported_count > 0,
+        wantSync: result.imported_count > 0,
       });
       await loadAnnotations(project.id);
     } catch (err) {
-      const message = formatProjectError(err, t);
-      reportImportFailure(message);
-      // Mirror WAV catch so the queue becomes dismissible after a hard failure.
-      setImportQueue((prev) =>
-        prev
-          ? {
-              ...prev,
-              cancelling: false,
-              items: prev.items.map((it) =>
-                it.status === "queued" || it.status === "running"
-                  ? {
-                      ...it,
-                      status: "error" as const,
-                      error: message,
-                    }
-                  : it,
-              ),
-            }
-          : prev,
-      );
+      reportImportFailure(formatProjectError(err, t));
     } finally {
+      showPresentedImport();
+      setFileChangeEpisode(null);
       endBusy();
-      cancelImportRef.current = false;
     }
   };
 
@@ -437,17 +259,27 @@ export function useProjectRecordingActions({
     if (!detail || !canModify || names.length === 0) return;
     if (!beginBusy()) return;
     setError(null);
+    const syncTable =
+      engineReady && (detail.auto_sync_recording_table ?? true);
+    if (syncTable) {
+      setFileChangeEpisode({
+        statusKey: "lab.tableSyncRunning",
+        done: 0,
+        total: Math.max(1, names.length),
+      });
+    }
     try {
       await deleteProjectAnnotations(detail.id, names);
       await loadAnnotations(detail.id);
       await refreshSummary();
       const project = detail;
-      if (engineReady && (project.auto_sync_recording_table ?? true)) {
+      if (syncTable) {
         await runTableSync(project.id, recordingTableSyncModeAfterAdd(project));
       }
     } catch (err) {
       setError(formatProjectError(err, t));
     } finally {
+      setFileChangeEpisode(null);
       endBusy();
     }
   };
@@ -457,6 +289,15 @@ export function useProjectRecordingActions({
     setDeleteFilesOpen(false);
     if (!beginBusy()) return;
     setError(null);
+    const syncTable =
+      engineReady && (detail.auto_sync_recording_table ?? true);
+    if (syncTable) {
+      setFileChangeEpisode({
+        statusKey: "lab.tableSyncRunning",
+        done: 0,
+        total: Math.max(1, selectedRows.size),
+      });
+    }
     try {
       const rows = table?.rows ?? [];
       const selected = rows.filter((r) => selectedRows.has(r.recording));
@@ -474,6 +315,17 @@ export function useProjectRecordingActions({
         detail.id,
         deleteAll ? { delete_all: true } : { filenames },
       );
+      if (result.job) {
+        trackJobInLab(result.job);
+        lab?.selectJob(result.job.id);
+      }
+      if (result.removed_tables?.length) {
+        setFileChangeEpisode({
+          statusKey: "lab.tableRemoved",
+          done: 1,
+          total: 1,
+        });
+      }
       setSelectedRows(new Set());
       if (result.count === 0) {
         setError(t("projects.deleteNoneMatched"));
@@ -489,12 +341,16 @@ export function useProjectRecordingActions({
     } catch (err) {
       setError(formatProjectError(err, t));
     } finally {
+      setFileChangeEpisode(null);
       endBusy();
     }
   };
 
-  const onChannelChange = async (recording: string, channel: number) => {
+  const onChannelChange = (recording: string, channel: number) => {
     if (!detail) return;
+    const projectId = detail.id;
+    const start = queueChannelWrite(channelWrites.current, recording, channel);
+    const write = channelWrites.current.get(recording);
     setTable((prev) =>
       prev
         ? {
@@ -503,14 +359,33 @@ export function useProjectRecordingActions({
           }
         : prev,
     );
-    try {
-      await setProjectRecordingChannel(detail.id, recording, channel);
-      notifySaved(t("projects.studio.table.channelSaved"));
-      void refreshSummary();
-    } catch (err) {
-      setError(formatProjectError(err, t));
-      void loadTable(detail.id);
-    }
+    if (!start || !write) return;
+    void flushChannelWrite(write, async (next) => {
+      await setProjectRecordingChannel(projectId, recording, next);
+    })
+      .then(() => {
+        notifySaved(t("projects.studio.table.channelSaved"));
+        void refreshSummary();
+      })
+      .catch((err: unknown) => {
+        const failed = write.desired;
+        setError(formatProjectError(err, t));
+        void loadTable(projectId).then(() => {
+          const current = channelWrites.current.get(recording);
+          if (!current || current.desired === failed) return;
+          const latest = current.desired;
+          setTable((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  rows: prev.rows.map((r) =>
+                    r.recording === recording ? { ...r, channel: latest } : r,
+                  ),
+                }
+              : prev,
+          );
+        });
+      });
   };
 
   const toggleRow = (name: string) =>
@@ -530,11 +405,5 @@ export function useProjectRecordingActions({
     onConfirmDeleteFiles,
     onChannelChange,
     toggleRow,
-    importQueue,
-    cancelImportQueue,
-    dismissImportQueue,
   };
 }
-
-export type { ProjectImportQueueState };
-export type CancelImportRef = MutableRefObject<boolean>;

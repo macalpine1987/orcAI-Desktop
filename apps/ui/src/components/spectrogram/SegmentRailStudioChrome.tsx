@@ -378,19 +378,6 @@ export function SegmentRailStudioChrome({
                   <button
                     type="button"
                     className="analysis-segment-rail-studio-mode-btn"
-                    aria-label={t("predict.results.classesFilter")}
-                    title={t("predict.results.classesToolsHint")}
-                    aria-pressed={classesFilterOpen}
-                    onClick={() => {
-                      if (!classesFilterOpen) onClassesFilterToggle();
-                    }}
-                  >
-                    <IconClassesColored size={18} />
-                    <span>{t("predict.results.classesFilter")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="analysis-segment-rail-studio-mode-btn"
                     aria-label={t("predict.results.playerTools")}
                     title={t("predict.results.playerToolsHint")}
                     aria-pressed={!classesFilterOpen}
@@ -400,6 +387,19 @@ export function SegmentRailStudioChrome({
                   >
                     <IconPlayerReturn size={18} />
                     <span>{t("predict.results.playerTools")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="analysis-segment-rail-studio-mode-btn"
+                    aria-label={t("predict.results.classesFilter")}
+                    title={t("predict.results.classesToolsHint")}
+                    aria-pressed={classesFilterOpen}
+                    onClick={() => {
+                      if (!classesFilterOpen) onClassesFilterToggle();
+                    }}
+                  >
+                    <IconClassesColored size={18} />
+                    <span>{t("predict.results.classesFilter")}</span>
                   </button>
                 </div>
               ) : null}

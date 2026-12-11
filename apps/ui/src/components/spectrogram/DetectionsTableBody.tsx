@@ -259,7 +259,13 @@ export function DetectionsTableBody({
                 ) : null}
                 {show("class") ? (
                   <th className="analysis-detections-th-class">
-                    {t(columnHeaderKey("class"))}
+                    <span className="analysis-detections-class">
+                      <span
+                        className="analysis-detections-swatch is-spacer"
+                        aria-hidden
+                      />
+                      <span>{t(columnHeaderKey("class"))}</span>
+                    </span>
                   </th>
                 ) : null}
                 {show("type") ? (
@@ -374,12 +380,14 @@ export function DetectionsTableBody({
                         className="analysis-detections-td-class"
                         title={typeTitle}
                       >
-                        <span
-                          className="analysis-detections-swatch"
-                          aria-hidden
-                        />
-                        <span className="analysis-detections-class-code">
-                          {classCode}
+                        <span className="analysis-detections-class">
+                          <span
+                            className="analysis-detections-swatch"
+                            aria-hidden
+                          />
+                          <span className="analysis-detections-class-code">
+                            {classCode}
+                          </span>
                         </span>
                       </td>
                     ) : null}

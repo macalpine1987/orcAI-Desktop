@@ -37,9 +37,12 @@ type Props = {
   activeModelLabel: string | null;
   tableSyncStatus: "missing" | "stale" | "current" | null;
   loading?: boolean;
-  /** When false, «Перейти» / «Открыть проект» is disabled (engine not running). */
+  /** When false, «Сменить проект» / «Открыть проект» is disabled (engine not running). */
   engineReady?: boolean;
+  /** No project yet: open the Projects section. */
   onChangeProject: () => void;
+  /** A project is open: pick another project folder. */
+  onSwitchProject?: () => void;
   /** Active wizard plan steps only (not manual pipeline runs). */
   wizardPlanSteps?: HomeWizardPlanStep[] | null;
   wizardPlanFoot?: string | null;
@@ -117,6 +120,7 @@ export function HomeProjectCard({
   loading = false,
   engineReady = true,
   onChangeProject,
+  onSwitchProject,
   wizardPlanSteps = null,
   wizardPlanFoot = null,
 }: Props) {
@@ -295,7 +299,7 @@ export function HomeProjectCard({
             className="mat-btn text-sm disabled:cursor-not-allowed disabled:opacity-50"
             disabled={changeDisabled}
             title={changeTitle}
-            onClick={onChangeProject}
+            onClick={hasProject ? (onSwitchProject ?? onChangeProject) : onChangeProject}
           >
             {hasProject ? t("home.projectChange") : t("home.openProject")}
           </button>

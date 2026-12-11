@@ -26,6 +26,7 @@ from orcai_desktop_sidecar.engine_call import (
     engine_kwargs,
     snapshot_files,
 )
+from orcai_desktop_sidecar.monitor_mode import prescribe_monitor_mode
 
 
 def run_create_snippet_table(job_id: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -178,9 +179,10 @@ def run_hpsearch(job_id: str, params: dict[str, Any]) -> dict[str, Any]:
             shutil.rmtree(logs, ignore_errors=True)
         best = Path(out) / "best_hyperparameters.json"
         best.unlink(missing_ok=True)
-    created = _run_with_artifacts(
-        output=out, call=lambda: hyperparameter_search(**kwargs)
-    )
+    with prescribe_monitor_mode():
+        created = _run_with_artifacts(
+            output=out, call=lambda: hyperparameter_search(**kwargs)
+        )
     return {
         "data_dir": abs_str(kwargs["data_dir"]),
         "output_dir": str(out),

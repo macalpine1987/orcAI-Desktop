@@ -175,6 +175,7 @@ describe("QA · plan / JSON / ETA", () => {
       "hpsearch",
     );
     expect(hp.parallel).toBe(true);
+    expect(hp.overwrite).toBe(true);
     d.hpsearchParallel = false;
     const seq = await buildJobParams(
       d,
@@ -247,6 +248,29 @@ describe("QA · plan / JSON / ETA", () => {
     expect(spec.output_dir).toEqual(lab.output_dir);
     expect(String(spec.output_dir)).toContain("recording_data");
     expect(lab.call_equivalences_fallback).toEqual({ SS: "SS" });
+    d.classes = [
+      ...d.classes,
+      {
+        id: "BUZZ",
+        count: 1,
+        recordings: 1,
+        duration_sec: 1,
+        coverage: 1,
+        selected: true,
+      },
+    ];
+    d.equivalencesMap = { SS: "BUZZ", BUZZ: "BUZZ", N1: "SS" };
+    const guarded = await buildJobParams(
+      d,
+      "/tmp/proj",
+      "/tmp/proj/x_orcai_parameter.json",
+      "create-label-arrays",
+    );
+    expect(guarded.call_equivalences_fallback).toEqual({
+      SS: "SS",
+      BUZZ: "BUZZ",
+      N1: "SS",
+    });
   });
 
   it("formatPlanEta matches m12 wording", () => {

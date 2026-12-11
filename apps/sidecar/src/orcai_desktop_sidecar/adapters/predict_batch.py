@@ -131,17 +131,23 @@ def sanitize_csv_base_dir_recording(
             warn(f"Ignoring missing base_dir_recording override: {bdr_path}")
         out.pop("base_dir_recording", None)
         return out
-    if project_dir:
-        project_rec = Path(project_dir).resolve() / "recordings"
-        try:
-            bdr_resolved = bdr_path.resolve()
-        except OSError:
-            bdr_resolved = bdr_path
-        if project_rec.is_dir() and bdr_resolved != project_rec.resolve():
-            if warn is not None:
-                warn(
-                    "Ignoring base_dir_recording outside this project "
-                    f"({bdr_path}); using paths from recording_table.csv"
-                )
-            out.pop("base_dir_recording", None)
+    project_rec = (
+        Path(project_dir).resolve() / "recordings" if project_dir else None
+    )
+    try:
+        bdr_resolved = bdr_path.resolve()
+    except OSError:
+        bdr_resolved = bdr_path
+    keep = (
+        project_rec is not None
+        and project_rec.is_dir()
+        and bdr_resolved == project_rec.resolve()
+    )
+    if not keep:
+        if warn is not None:
+            warn(
+                "Ignoring base_dir_recording outside this project "
+                f"({bdr_path}); using paths from recording_table.csv"
+            )
+        out.pop("base_dir_recording", None)
     return out

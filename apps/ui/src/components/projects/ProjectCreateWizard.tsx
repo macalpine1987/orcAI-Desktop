@@ -1,8 +1,10 @@
 import clsx from "clsx";
+import { useEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { PROJECT_FOCUSES, type ProjectFocus } from "../../api/projects";
 import { slugifyProjectName } from "../../lib/projectName";
 import { focusCommandHint, wizardProjectDir } from "../../lib/projectsStudio";
+import { ProjectFocusGlyph } from "./ProjectFocusGlyph";
 
 export type WizardPhase = "form" | "creating" | "waiting_engine" | "init";
 
@@ -40,6 +42,28 @@ export function ProjectCreateWizard({
   const slug = slugifyProjectName(displayName.trim());
   const dirPreview = wizardProjectDir(parentDir, slug);
   const inProgress = phase !== "form";
+  const canNext =
+    !inProgress &&
+    !busy &&
+    displayName.trim().length > 0 &&
+    parentDir.trim().length > 0 &&
+    sidecarOnline;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  const onEnterNext = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || !canNext) return;
+    event.preventDefault();
+    onNext();
+  };
 
   const progressText =
     phase === "waiting_engine"
@@ -80,8 +104,13 @@ export function ProjectCreateWizard({
                     type="button"
                     role="radio"
                     aria-checked={selected}
-                    className={clsx("ps-focus-card", selected && "is-selected")}
+                    className={clsx(
+                      "ps-focus-card",
+                      selected && "is-selected",
+                      f === "full" && "is-full",
+                    )}
                     onClick={() => onFocus(f)}
+                    onKeyDown={onEnterNext}
                   >
                     <span className="ps-focus-card-head">
                       <span className="ps-radio" aria-hidden />
@@ -89,6 +118,7 @@ export function ProjectCreateWizard({
                     </span>
                     <p className="ps-focus-card-hint">{t(`projects.studio.wizard.${f}Hint`)}</p>
                     <span className="ps-focus-card-cmd">{focusCommandHint(f)}</span>
+                    <ProjectFocusGlyph focus={f} />
                   </button>
                 );
               })}
@@ -103,6 +133,7 @@ export function ProjectCreateWizard({
                   value={displayName}
                   placeholder={t("projects.studio.wizard.namePlaceholder")}
                   onChange={(e) => onDisplayName(e.target.value)}
+                  onKeyDown={onEnterNext}
                   autoFocus
                 />
               </label>
@@ -117,6 +148,7 @@ export function ProjectCreateWizard({
                     placeholder={t("projects.studio.wizard.dirPlaceholder")}
                     title={dirPreview}
                     onClick={onPickParent}
+                    onKeyDown={onEnterNext}
                   />
                   <button type="button" className="ps-btn" onClick={onPickParent}>
                     {t("projects.studio.wizard.pickDir")}
@@ -138,7 +170,7 @@ export function ProjectCreateWizard({
               type="button"
               className="ps-btn ps-btn-primary"
               onClick={onNext}
-              disabled={busy || !displayName.trim() || !parentDir.trim() || !sidecarOnline}
+              disabled={!canNext}
               title={!sidecarOnline ? t("projects.studio.actions.needsSidecar") : undefined}
             >
               {t("projects.studio.wizard.next")}

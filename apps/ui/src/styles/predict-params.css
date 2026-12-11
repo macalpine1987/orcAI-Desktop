@@ -80,7 +80,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1.15rem 1.15rem 0.55rem;
+  padding: var(--m16-pad-main, 10px) var(--m16-pad-main, 10px) 0.55rem;
   border-bottom: none;
 }
 
@@ -89,7 +89,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 0.75rem 1.15rem 1rem;
+  padding: 0.75rem var(--m16-pad-main, 10px) 1rem;
   gap: 0.75rem;
   /* Params can grow past a short window (UI scale); results/filter keep their own scroll. */
   overflow-x: hidden;
@@ -177,42 +177,83 @@
     0 1px 2px rgb(0 0 0 / 0.35);
 }
 
+/* «Параметры / Анализ / Фильтрация» — same capsule as Settings tabs.
+   Scoped to this toolbar so other predict-tabs-m03 pills stay as they are. */
+.predict-tabs-toolbar > .predict-tabs-m03 {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.15rem;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0.18rem;
+  border-radius: 999px;
+  background: #0c0d0e;
+  border: 1px solid #25272a;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+.predict-tabs-toolbar > .predict-tabs-m03 .predict-tab {
+  min-width: 0;
+  height: auto;
+  min-height: 2rem;
+  padding: 0 0.95rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #8a8b8e;
+  font-size: 0.78rem;
+  font-weight: 550;
+  box-shadow: none;
+}
+
+.predict-tabs-toolbar > .predict-tabs-m03 .predict-tab:hover:not(:disabled):not([aria-selected="true"]) {
+  color: #d6d6d8;
+  border-color: transparent;
+  background: transparent;
+}
+
+.predict-tabs-toolbar > .predict-tabs-m03 .predict-tab[aria-selected="true"] {
+  background: #2a2c2f;
+  border-color: transparent;
+  color: #f0f0f2;
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px #3e4044,
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+.predict-tabs-toolbar > .predict-tabs-m03 .predict-tab[aria-selected="true"]:hover:not(:disabled) {
+  background: #2e3033;
+  color: #f0f0f2;
+}
+
+.predict-tabs-toolbar > .predict-tabs-m03 .predict-tab:focus-visible {
+  outline: 1px solid #7dffa3;
+  outline-offset: 2px;
+}
+
 .predict-tabs-m03 .predict-tab:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-/* Same amber pulse as pipeline / train-wizard «hint» CTAs (pp-btn--hint). */
-.predict-tabs-m03 .predict-tab.predict-tab--hint:not([aria-selected="true"]):not(:disabled) {
-  border-color: #c9a227;
-  background: linear-gradient(180deg, #3d3418 0%, #2a2410 100%);
-  color: #f5de8a;
-  box-shadow:
-    inset 0 1px 0 rgb(255 220 120 / 0.18),
-    0 0 0 1px rgb(230 180 34 / 0.45),
-    0 0 12px rgb(230 180 34 / 0.28);
-  animation: pp-btn-hint-pulse 1.8s ease-in-out infinite;
+/* Ready analysis: the label pulses yellow. The capsule stays the same as the other tabs. */
+.predict-tabs-m03 .predict-tab.predict-tab--hint:not([aria-selected="true"]):not(:disabled) .predict-tab-label {
+  animation: predict-tab-hint-text-pulse 1.8s ease-in-out infinite;
 }
 
-.predict-tabs-m03 .predict-tab.predict-tab--hint:not([aria-selected="true"]):not(:disabled):hover {
-  border-color: #e6b422;
-  background: linear-gradient(180deg, #4a3f1c 0%, #322b12 100%);
-  color: #ffe9a0;
-}
-
-@keyframes pp-btn-hint-pulse {
+@keyframes predict-tab-hint-text-pulse {
   0%,
   100% {
-    box-shadow:
-      inset 0 1px 0 rgb(255 220 120 / 0.18),
-      0 0 0 1px rgb(230 180 34 / 0.45),
-      0 0 10px rgb(230 180 34 / 0.22);
+    color: #c9a227;
   }
   50% {
-    box-shadow:
-      inset 0 1px 0 rgb(255 220 120 / 0.22),
-      0 0 0 1px rgb(230 180 34 / 0.7),
-      0 0 18px rgb(230 180 34 / 0.45);
+    color: #ffe566;
   }
 }
 
@@ -370,13 +411,15 @@
 .predict-tabs-toolbar:has(.predict-presets-bar--toolbar) > .predict-tabs-m03 {
   min-width: 0;
   max-width: 100%;
+  align-self: center;
+  align-items: center;
 }
 
 .predict-presets-bar--toolbar {
   box-sizing: border-box;
   grid-column: 1;
-  /* One line. The select shrinks; wrapping the buttons made the strip taller
-     even when the queue column had room. */
+  /* Same capsule as «Параметры / Анализ / Фильтрация»: one line, padding
+     around the label, the select and the pills. */
   flex-wrap: nowrap;
   justify-content: flex-start;
   align-items: center;
@@ -385,10 +428,15 @@
   max-width: 100%;
   min-width: 0;
   height: auto;
+  min-height: 0;
   margin: 0;
-  padding: 0.4rem 0.65rem;
+  padding: 0.18rem 0.35rem 0.18rem 0.75rem;
   gap: 0.45rem 0.65rem;
   overflow: hidden;
+  border-radius: 999px;
+  background: #0c0d0e;
+  border: 1px solid #25272a;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
 }
 
 @container studio-work (min-width: 960px) {
@@ -430,11 +478,11 @@
   width: 16rem;
   min-width: 0;
   max-width: 16rem;
-  height: 1.85rem;
-  min-height: 1.85rem;
+  height: var(--ctrl-h, 2rem);
+  min-height: var(--ctrl-h, 2rem);
   padding: 0 1.75rem 0 0.55rem;
   font-size: 11px;
-  line-height: calc(1.85rem - 2px);
+  line-height: calc(var(--ctrl-h, 2rem) - 2px);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -460,9 +508,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   gap: 0.4rem;
-  min-height: 2rem;
-  padding: 0.4rem 0.95rem;
+  height: var(--ctrl-h, 2rem);
+  min-height: var(--ctrl-h, 2rem);
+  padding: 0 0.95rem;
   border-radius: 0.5rem;
   border: 1px solid #3a3a3c;
   background: transparent;
@@ -516,6 +566,25 @@
   color: #ffffff;
   font-weight: 500;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* «Экспорт в Audacity» / «Результаты» — same pill as Параметры / Анализ. */
+.predict-tabs-toolbar .predict-results-page-btn,
+.predict-tabs-toolbar .predict-results-page-btn--filled,
+.predict-tabs-toolbar .predict-results-page-btn--primary {
+  border-radius: 999px;
+  border: 1px solid #3a3c40;
+  background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+  color: #a8a9ab;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.predict-tabs-toolbar .predict-results-page-btn:hover:not(:disabled),
+.predict-tabs-toolbar .predict-results-page-btn--filled:hover:not(:disabled) {
+  border-color: #4a4b4e;
+  background: linear-gradient(180deg, #2a2b2d 0%, #1e1f20 100%);
+  color: #d8d9db;
 }
 
 .pp-params-scroll {
@@ -622,6 +691,7 @@
 
 .pp-toggle-actions .ps-btn {
   white-space: nowrap;
+  border-radius: 999px;
 }
 
 /* —— Left: model & input —— */
@@ -654,6 +724,7 @@
 .pp-field-row--channel .pp-channel-advanced {
   flex-shrink: 0;
   margin-left: auto;
+  border-radius: 999px;
 }
 
 .pp-cli-key {
@@ -1462,6 +1533,44 @@
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.75),
     0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+/* Predict command row. Wizard footer uses the same capsule in train-wizard.css. */
+.pp-params-layout .pp-btn,
+.predict-filter-m05-foot .pp-btn {
+  box-sizing: border-box;
+  height: 2.35rem;
+  min-height: 2.35rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border-color: #3a3c40;
+  background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+  color: #a8a9ab;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.pp-params-layout .pp-cmd-row,
+.predict-filter-m05-foot .pp-cmd-row {
+  align-items: center;
+}
+
+.pp-params-layout .pp-btn:hover:not(:disabled):not(.pp-btn-primary),
+.predict-filter-m05-foot .pp-btn:hover:not(:disabled):not(.pp-btn-primary) {
+  border-color: #4a4b4e;
+  background: linear-gradient(180deg, #2a2b2d 0%, #1e1f20 100%);
+  color: #d8d9db;
+}
+
+.pp-params-layout .pp-btn-primary,
+.predict-filter-m05-foot .pp-btn-primary {
+  border-color: #f2f2f3;
+  background: linear-gradient(180deg, #ffffff 0%, #e8e8ea 100%);
+  color: #0c0d0e;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
 }
 
 @media (max-width: 720px) {

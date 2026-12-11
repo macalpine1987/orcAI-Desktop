@@ -1,4 +1,18 @@
+import dropMarkUrl from "./drop-mark.png";
+
 type IconProps = { size?: number; className?: string };
+
+/** Large gold drag mark in the corner of an empty drop field. */
+export function EmptyDropMark() {
+  const mask = `url("${dropMarkUrl}")`;
+  return (
+    <span
+      className="ps-empty-drop-mark"
+      aria-hidden="true"
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
+    />
+  );
+}
 
 function base(size: number, className?: string) {
   return {
@@ -19,6 +33,36 @@ export function IconPlus({ size = 14, className }: IconProps) {
   return (
     <svg {...base(size, className)}>
       <path d="M8 3v10M3 8h10" />
+    </svg>
+  );
+}
+
+export function IconCross({ size = 14, className }: IconProps) {
+  const classes = ["ps-icon-cross", className].filter(Boolean).join(" ");
+  return (
+    <svg {...base(size, classes)}>
+      <path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75" />
+    </svg>
+  );
+}
+
+/** Folder with two text lines — open the annotations directory. */
+export function IconFolderLines({ size = 14, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M1.8 4.5h3.2l1.1 1.3h7.3a.7.7 0 0 1 .7.7v5.6a.8.8 0 0 1-.8.8H2.6a.8.8 0 0 1-.8-.8V5.3a.8.8 0 0 1 .8-.8Z" />
+      <path d="M4.2 9h6.1M4.2 11.1h3.8" />
+    </svg>
+  );
+}
+
+/** Folder with an arrow — pick another project folder. */
+export function IconSwitchProject({ size = 14, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M1.6 6.2h3l1 1.2h7.7v4.8a.8.8 0 0 1-.8.8H2.4a.8.8 0 0 1-.8-.8V6.2Z" />
+      <path d="M9.1 2.3h3.4v3.2" />
+      <path d="M12.5 2.3 8.4 6.4" />
     </svg>
   );
 }
@@ -158,7 +202,7 @@ export function IconRefresh({ size = 14, className }: IconProps) {
   );
 }
 
-/** Table grid — «Все столбцы CSV» latch. */
+/** Table grid — «Показать все столбцы CSV» latch. */
 export function IconCsvColumns({ size = 14, className }: IconProps) {
   return (
     <svg {...base(size, className)}>
@@ -188,6 +232,23 @@ export function IconProjectsList({ size = 14, className }: IconProps) {
       <path d="M2.5 7.5h11a0.75 0.75 0 0 1 0.75 0.75v1.5a0.75 0.75 0 0 1-0.75 0.75h-11a0.75 0.75 0 0 1-0.75-0.75v-1.5a0.75 0.75 0 0 1 0.75-0.75Z" />
       <path d="M2.5 11.75h8" />
       <path d="M4 4.75h1.25M4 9h1.25" />
+    </svg>
+  );
+}
+
+/** Three arrow-and-check rows — toggle for «Следующие шаги». */
+export function IconStepList({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} strokeWidth={1.25}>
+      <path d="M1.2 3.15h3.5M4.1 2 5.6 3.15 4.1 4.3" />
+      <path d="M8.1 1.75h2.8v2.8h-2.8z" />
+      <path d="m8.5 3.15.65.65 1.15-1.25" />
+      <path d="M1.2 8h3.5M4.1 6.85 5.6 8 4.1 9.15" />
+      <path d="M8.1 6.6h2.8v2.8h-2.8z" />
+      <path d="m8.5 8 .65.65 1.15-1.25" />
+      <path d="M1.2 12.85h3.5M4.1 11.7 5.6 12.85 4.1 14" />
+      <path d="M8.1 11.45h2.8v2.8h-2.8z" />
+      <path d="m8.5 12.85.65.65 1.15-1.25" />
     </svg>
   );
 }

@@ -63,18 +63,6 @@ export function resolveShowSpectrogram(
   return stored.showSpectrogram !== false;
 }
 
-/**
- * Windowed STFT for long WAVs. Only meaningful with spectrogram on;
- * coerce off when Analysis is in table-hero mode.
- */
-export function resolveLargeWavOptimize(
-  stored: Pick<StoredPreferences, "largeWavOptimize" | "showSpectrogram">,
-): boolean {
-  return (
-    resolveShowSpectrogram(stored) && stored.largeWavOptimize === true
-  );
-}
-
 export function resolveStoredLocale(
   stored: Pick<StoredPreferences, "locale">,
 ): AppLocale {
@@ -116,8 +104,6 @@ export type StoredPreferences = {
   spectrogramCacheDir?: string;
   /** Override job / sidecar log folder (empty = app log dir). */
   jobLogsDir?: string;
-  /** Windowed STFT for long WAVs + skip full neighbor prefetch. Default off. */
-  largeWavOptimize?: boolean;
   /**
    * When true (default), Analysis shows the spectrogram studio.
    * When false — detections table fills the hero (no plot / transport / class rail).

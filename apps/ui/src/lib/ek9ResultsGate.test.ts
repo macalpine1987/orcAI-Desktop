@@ -55,6 +55,11 @@ describe("T-6 results studio gate · / m06", () => {
     expect(studio).toContain("--rs-class-n");
     const css = read(src("styles", "results-studio.css"));
     expect(css).toContain("--rs-class-n");
+    expect(css).toMatch(/\.results-class-chart\s*\{[^}]*overflow-x:\s*auto/s);
+    expect(css).toMatch(/\.results-class-col\s*\{[^}]*min-width:\s*3\.4rem/s);
+    expect(css).toMatch(
+      /\.results-studio-toolbar-actions \.predict-results-page-btn,[\s\S]*?border-radius:\s*999px/,
+    );
     expect(css).toContain("width: 0");
     expect(css).toContain("text-overflow: ellipsis");
     expect(studio).toContain("results-prob-fill");
@@ -66,6 +71,9 @@ describe("T-6 results studio gate · / m06", () => {
     expect(studio).toContain("DEFAULT_RESULTS_SORT");
     expect(studio).toContain("predict-results-page-btn--filled");
     expect(studio).toContain("predict-tabs-m03");
+    expect(css).toMatch(
+      /\.results-studio \.results-source-toggle\.predict-tabs-m03\s*\{[^}]*border-radius:\s*999px/s,
+    );
     expect(studio).toContain("predict-tab");
     expect(studio).toContain("summarizeResultsRows");
     expect(studio).toContain("resultsFiltersAreBaseline");
@@ -146,7 +154,8 @@ describe("T-6 results studio gate · / m06", () => {
     expect(String(ru.results.truncated)).toContain("первые");
     expect(String(ru.results.truncated)).toContain("{{total}}");
     expect(String(ru.results.truncated)).toContain("экспорт");
-    expect(String(ru.results.filesFailed)).toContain("Пропущены");
+    expect(String(ru.results.filesFailed_one)).toContain("Пропущен");
+    expect(String(ru.results.filesFailed_few)).toContain("Пропущено");
   });
 
   it("5. T-6 regression suite covers summary, filters, export, nav and source switch", () => {

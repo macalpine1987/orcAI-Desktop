@@ -324,6 +324,29 @@
     min-width: 6.5rem;
   }
 
+  /* «Изменить», «Экспорт» and «Отменить план» — same pill as other sections. */
+  .app-viewport--pipeline-studio .pp-param-actions .settings-path-btn,
+  .app-viewport--pipeline-studio .pp-plan-banner > .pp-btn {
+    box-sizing: border-box;
+    height: var(--ctrl-h, 2rem);
+    min-height: var(--ctrl-h, 2rem);
+    padding: 0 0.85rem;
+    border: 1px solid #3a3c40;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #222324 0%, #1a1b1c 100%);
+    color: #a8a9ab;
+    font-weight: 500;
+    line-height: 1;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  }
+
+  .app-viewport--pipeline-studio .pp-param-actions .settings-path-btn:hover:not(:disabled),
+  .app-viewport--pipeline-studio .pp-plan-banner > .pp-btn:hover:not(:disabled) {
+    border-color: #4a4b4e;
+    background: linear-gradient(180deg, #2a2b2d 0%, #1e1f20 100%);
+    color: #d8d9db;
+  }
+
   .app-viewport--pipeline-studio .pp-col-head {
     display: flex;
     align-items: baseline;
@@ -698,6 +721,7 @@
   display: flex;
   flex-direction: column;
   width: min(52rem, 100%);
+  height: min(40rem, calc(100vh - 3rem));
   max-height: min(40rem, calc(100vh - 3rem));
   padding: 0.95rem 1.05rem 1rem;
   overflow: hidden;
@@ -742,15 +766,29 @@
   overflow: hidden;
 }
 
-.pp-params-modal-body > div {
+.pp-params-modal-body > .ps-params {
   display: flex;
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pp-params-modal-body .ps-params-head,
+.pp-params-modal-body .ps-params-issues,
+.pp-params-modal-body .ps-params-actions {
+  flex: 0 0 auto;
+}
+
+.pp-params-modal-body .ps-params-actions {
+  margin-left: 0;
+  justify-content: flex-end;
 }
 
 .pp-params-modal-body .ps-params-editor {
-  min-height: 16rem;
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  overflow: auto;
   resize: none;
 }

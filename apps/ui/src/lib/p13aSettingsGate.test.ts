@@ -19,8 +19,13 @@ describe("static gate · Settings foundation", () => {
     expect(page).not.toContain('id: "about"');
     expect(page).not.toContain("SettingsAboutPanel");
     expect(page).toContain("setActiveTab");
-    expect(page).toContain("predict-tabs-m03");
+    expect(page).toContain("settings-tabs predict-tabs-m03");
     expect(page).toContain("predict-tab");
+    const css = readFileSync(join(uiSrc, "styles/settings-interface.css"), "utf8");
+    expect(css).toContain(".settings-work-panel .settings-tabs.predict-tabs-m03");
+    expect(css).toContain("border-radius: 999px");
+    expect(css).toContain("background: #0c0d0e");
+    expect(css).toContain("background: #2a2c2f");
   });
 
   it("SettingsRuntimePanel exposes CPU/GPU control", () => {

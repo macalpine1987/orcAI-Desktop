@@ -67,7 +67,7 @@ function NoticeIcon({ kind }: { kind: HeaderNoticeKind }) {
   );
 }
 
-/** Header toast chip: grows horizontally for long text, single-line height. */
+/** Header toast. Width is the lane between the version and the project frame. */
 export function HeaderNoticeChip({
   kind,
   message,

@@ -139,8 +139,12 @@ describe("RuntimeControlPanel · A-01…A-04", () => {
     const startBtn = Array.from(
       stopped.container.querySelectorAll("button"),
     ).find((b) => /Start|Запуск/i.test(b.textContent ?? ""));
+    const stopWhileStopped = Array.from(
+      stopped.container.querySelectorAll("button"),
+    ).find((b) => /Stop|Остановить/i.test(b.textContent ?? ""));
     expect(startBtn).toBeTruthy();
     expect(startBtn?.disabled).toBe(false);
+    expect(stopWhileStopped).toBeFalsy();
     act(() => {
       startBtn?.click();
     });
@@ -169,6 +173,7 @@ describe("RuntimeControlPanel · A-01…A-04", () => {
     ).find((b) => /Stop|Остановить/i.test(b.textContent ?? ""));
     expect(restartBtn).toBeTruthy();
     expect(stopBtn).toBeTruthy();
+    expect(stopBtn?.querySelector("svg rect")).toBeTruthy();
     expect(stopBtn?.disabled).toBe(false);
     act(() => {
       restartBtn?.click();

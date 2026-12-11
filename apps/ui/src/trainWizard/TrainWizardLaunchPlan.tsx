@@ -6,7 +6,7 @@ import { parseWizardNumber } from "./defaults";
 import { formatPlanEta, type PlanCommand } from "./planCommands";
 import { TrainWizardHpsearchBlock } from "./TrainWizardHpsearchBlock";
 import { TrainWizardPreflightChecks } from "./TrainWizardPreflightChecks";
-import type { ClassStatRow, TrainWizardDraft } from "./types";
+import type { TrainWizardDraft } from "./types";
 
 type Props = {
   draft: TrainWizardDraft;
@@ -15,7 +15,6 @@ type Props = {
   pipeline: ProjectPipeline | null;
   selectedCalls: string[];
   annotated: number;
-  rareClass: ClassStatRow | null;
   paramsOk: boolean;
   planFull: PlanCommand[];
   planEtaTotalMin: number;
@@ -31,7 +30,6 @@ export function TrainWizardLaunchPlan({
   pipeline,
   selectedCalls,
   annotated,
-  rareClass,
   paramsOk,
   planFull,
   planEtaTotalMin,
@@ -50,7 +48,6 @@ export function TrainWizardLaunchPlan({
         pipeline={pipeline}
         selectedCalls={selectedCalls}
         annotated={annotated}
-        rareClass={rareClass}
         paramsOk={paramsOk}
         planEtaTotalMin={planEtaTotalMin}
         modelDirTaken={modelDirTaken}

@@ -6,6 +6,7 @@ import {
   formatRowDuration,
   formatShortDateTime,
   formatTotalHours,
+  presentRecordingDurationSec,
   isFullCycleReady,
   nextStepsFromSummary,
   projectsPageMode,
@@ -452,6 +453,16 @@ describe("projectsStudio · readiness cards", () => {
     expect(readinessCardDetail(s, "annotations", "full", t)).toBe(
       "projects.studio.readiness.annotations:5,12",
     );
+    const over = summary({
+      readiness_lines: {
+        ...summary().readiness_lines,
+        recordings: { state: "ready", wav_count: 3, table_rows: 3 },
+        annotations: { state: "ready", annotated: 9, total: 3, paired_files: 5 },
+      },
+    });
+    expect(readinessCardDetail(over, "annotations", "full", t)).toBe(
+      "projects.studio.readiness.annotations:3,3",
+    );
     expect(readinessCardState(s, "annotations")).toBe("ready");
     expect(readinessCardTone(readinessCardState(s, "annotations"), false)).toBe("ready");
     const steps = nextStepsFromSummary(s, "full");
@@ -547,7 +558,15 @@ describe("projectsStudio · table formatting (m02)", () => {
       "projects.studio.durationHours:4.6",
     );
     expect(formatTotalHours(120, t)).toBe("projects.studio.durationMinutes:2");
+    expect(formatTotalHours(10, t)).toBe("projects.studio.durationSeconds:10");
+    expect(formatTotalHours(0.4, t)).toBe("projects.studio.durationSeconds:1");
     expect(formatTotalHours(0, t)).toBeNull();
+    expect(
+      presentRecordingDurationSec([
+        row({ duration_sec: 10, wav_exists: true }),
+        row({ recording: "gone.wav", duration_sec: 500, wav_exists: false }),
+      ]),
+    ).toBe(10);
   });
 
   it("96 kHz rows produce one resample footer note", () => {
@@ -592,6 +611,16 @@ describe("projectsStudio · table formatting (m02)", () => {
         }),
       ),
     ).toBe(false);
+    expect(
+      trainWizardBlockedByAnnotations(
+        summary({
+          readiness_lines: {
+            ...summary().readiness_lines,
+            annotations: { state: "ready", annotated: 2, total: 12, paired_files: Number.NaN },
+          },
+        }),
+      ),
+    ).toBe(true);
   });
 
   it("empty project (0 paired) blocks the Projects wizard like Pipeline", () => {
@@ -612,12 +641,10 @@ describe("projectsStudio · table formatting (m02)", () => {
     ).toBe(true);
   });
 
-  it("classes label follows parameters vs annotations", () => {
-    expect(classesCountLabel(["BR", "BUZZ"], false, t)).toBe(
-      "2 (projects.studio.classesFromParameters)",
-    );
-    expect(classesCountLabel(["BR"], true, t)).toBe("1 (projects.studio.classesFromAnnotations)");
-    expect(classesCountLabel([], false, t)).toBe("—");
+  it("classes label is the count only", () => {
+    expect(classesCountLabel(["BR", "BUZZ"])).toBe("2");
+    expect(classesCountLabel(["BR"])).toBe("1");
+    expect(classesCountLabel([])).toBe("—");
   });
 
   it("short timestamps and wizard folder preview", () => {
@@ -653,6 +680,20 @@ describe("projectsStudio · table formatting (m02)", () => {
         fallbackRoot: "/Users/ada/",
       }),
     ).toBe("/Users/ada");
+    expect(
+      initialWizardParent({
+        projectsRoot: "",
+        activeProjectPath: "/proj",
+        fallbackRoot: "/Users/ada",
+      }),
+    ).toBe("/Users/ada");
+    expect(
+      initialWizardParent({
+        projectsRoot: "",
+        activeProjectPath: "proj",
+        fallbackRoot: "/Users/ada",
+      }),
+    ).toBe("/Users/ada");
   });
 
   it("falls back to home only when the saved catalog folder is gone", () => {
@@ -681,5 +722,12 @@ describe("projectsStudio · table formatting (m02)", () => {
         fallbackRoot: "/Users/ada",
       }),
     ).toBeNull();
+    expect(
+      wizardParentWhenCatalogMissing({
+        parent: "C:\\Users\\ada\\Documents",
+        projectsRoot: "C:/Users/ada/Documents",
+        fallbackRoot: "C:/Users/ada",
+      }),
+    ).toBe("C:/Users/ada");
   });
 });

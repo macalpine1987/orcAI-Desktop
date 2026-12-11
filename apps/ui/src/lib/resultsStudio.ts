@@ -313,19 +313,25 @@ export function recordingsInRowOrder(rows: ResultsSummaryRow[]): string[] {
 
 export function audacityGroupKey(row: {
   recording: string;
+  channel?: number | null;
   kind?: string | null;
   model?: string | null;
 }): string {
-  return [row.recording, row.kind || "", row.model || ""].join("\0");
+  const channel =
+    row.channel == null || !Number.isFinite(row.channel) ? "" : String(Math.trunc(row.channel));
+  return [row.recording, channel, row.kind || "", row.model || ""].join("\0");
 }
 
 export function suggestedAudacityName(
   recording: string,
   kind?: string | null,
   model?: string | null,
+  channel?: number | null,
 ): string {
   const stem = recording.replace(/\.wav$/i, "");
-  const extra = [kind, model].filter((part) => Boolean(part && String(part).trim()));
+  const channelPart =
+    channel != null && Number.isFinite(channel) ? `c${Math.trunc(channel)}` : "";
+  const extra = [channelPart, kind, model].filter((part) => Boolean(part && String(part).trim()));
   return extra.length
     ? `${stem}_${extra.join("_")}_audacity.txt`
     : `${stem}_audacity.txt`;
@@ -343,9 +349,31 @@ export function formatResultsMeanP(value: number | null | undefined): string {
   return value.toFixed(2);
 }
 
+/** How many predict thresholds the Results well shows before folding the rest. */
+export const RESULTS_THRESHOLD_WELL_MAX = 3;
+
 export function formatResultsThresholds(values: number[]): string {
   if (values.length === 0) return "—";
   return values.map((v) => v.toFixed(2)).join(" / ");
+}
+
+/**
+ * Well text for «Порог». Up to three values stay in the cell. Further values
+ * fold to `+N`; the full list is the tooltip. A scrollbar in this well would
+ * hide digits and is easy to miss.
+ */
+export function formatResultsThresholdWell(values: number[]): {
+  text: string;
+  title?: string;
+} {
+  const full = formatResultsThresholds(values);
+  if (values.length <= RESULTS_THRESHOLD_WELL_MAX) return { text: full };
+  const shown = values
+    .slice(0, RESULTS_THRESHOLD_WELL_MAX - 1)
+    .map((value) => value.toFixed(2))
+    .join(" / ");
+  const extra = values.length - (RESULTS_THRESHOLD_WELL_MAX - 1);
+  return { text: `${shown} / +${extra}`, title: full };
 }
 
 export function formatResultsModels(values: string[]): string {

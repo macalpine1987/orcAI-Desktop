@@ -63,11 +63,69 @@ def _best_val_mba(model_dir: Path) -> float | None:
     hist = _read_json(model_dir / "training_history.json")
     if not hist:
         return None
-    series = hist.get("val_MBA")
-    if not isinstance(series, list) or not series:
+    found = _find_history_series(hist, "val_MBA")
+    if found is None:
         return None
-    nums = [float(x) for x in series if isinstance(x, (int, float))]
+    _key, nums = found
     return max(nums) if nums else None
+
+
+def _monitor_name(model_dir: Path) -> str | None:
+    """``model.monitor`` from this model's ``orcai_parameter.json``."""
+    param = _load_parameter(model_dir)
+    block = param.get("model") if isinstance(param.get("model"), dict) else {}
+    name = str(block.get("monitor") or "").strip()
+    return name or None
+
+
+def _numeric_series(raw: object) -> list[float]:
+    if not isinstance(raw, list):
+        return []
+    out: list[float] = []
+    for item in raw:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            continue
+        out.append(float(item))
+    return out
+
+
+def _find_history_series(
+    hist: dict[str, Any],
+    name: str,
+) -> tuple[str, list[float]] | None:
+    direct = _numeric_series(hist.get(name))
+    if direct:
+        return name, direct
+    wanted = name.casefold()
+    for key, value in hist.items():
+        if str(key).casefold() != wanted:
+            continue
+        nums = _numeric_series(value)
+        if nums:
+            return str(key), nums
+    return None
+
+
+def _higher_is_better(metric: str) -> bool:
+    """Loss is minimized. MBA and the other orcAI scores are maximized."""
+    return "loss" not in metric.casefold()
+
+
+def monitor_snapshot(model_dir: Path) -> dict[str, Any]:
+    """Name and best checkpoint value of the metric this model was trained to watch.
+
+    Missing ``monitor`` reads ``val_MBA`` when that series is in the history.
+    A chosen metric that is not in the history is reported by name without a number.
+    """
+    configured = _monitor_name(model_dir)
+    hist = _read_json(model_dir / "training_history.json") or {}
+    lookup = configured or "val_MBA"
+    found = _find_history_series(hist, lookup) if hist else None
+    if found is None:
+        return {"monitor": configured, "monitor_value": None}
+    key, series = found
+    best = max(series) if _higher_is_better(key) else min(series)
+    return {"monitor": key, "monitor_value": best}
 
 
 def _trained_at_iso(model_dir: Path, kind: str) -> str | None:
@@ -257,6 +315,7 @@ def enrich_model_row(
     out["calls"] = calls
     out["class_count"] = len(calls)
     out["val_mba"] = _best_val_mba(model_dir)
+    out.update(monitor_snapshot(model_dir))
     out["size_bytes"] = _dir_size_bytes(model_dir)
     out["trained_at"] = _trained_at_iso(model_dir, kind)
     out["display_path"] = _rel_display_path(model_dir, project_dir)
@@ -273,7 +332,13 @@ def list_models_studio(project_dir: str | Path | None = None) -> list[dict[str, 
         rows.extend(list_builtin_models())
     if root is not None:
         rows.extend(list_trained_models(root))
-    return [enrich_model_row(r, root) for r in rows]
+    enriched: list[dict[str, Any]] = []
+    for row in rows:
+        try:
+            enriched.append(enrich_model_row(row, root))
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    return enriched
 
 
 def resolve_model_dir(

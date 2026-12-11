@@ -42,6 +42,9 @@ class TestResolveCallDurationLimits(unittest.TestCase):
                 )
             )
 
+    def test_blank_token_stays_unset(self) -> None:
+        self.assertIsNone(resolve_call_duration_limits({"call_duration_limits": "   "}))
+
     def test_project_sentinel_globs_limits_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -51,6 +54,20 @@ class TestResolveCallDurationLimits(unittest.TestCase):
                 {"project_dir": str(root), "call_duration_limits": "project"}
             )
             self.assertEqual(path, str(limits.resolve()))
+
+    def test_project_sentinel_picks_newest_limits_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            older = root / "aaa_call_duration_limits.json"
+            newer = root / "zzz_call_duration_limits.json"
+            older.write_text("{}", encoding="utf-8")
+            newer.write_text("{}", encoding="utf-8")
+            os.utime(older, (1_000, 1_000))
+            os.utime(newer, (2_000, 2_000))
+            path = resolve_call_duration_limits(
+                {"project_dir": str(root), "call_duration_limits": "auto"}
+            )
+            self.assertEqual(path, str(newer.resolve()))
 
 
 class TestCsvPredictBatchHelpers(unittest.TestCase):
@@ -157,6 +174,29 @@ class TestCsvPredictBatchHelpers(unittest.TestCase):
                 project_dir=str(root),
             )
             self.assertEqual(out.get("base_dir_recording"), str(rec))
+
+    def test_sanitize_csv_base_dir_drops_without_project(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            foreign = Path(tmp) / "recordings"
+            foreign.mkdir()
+            out = sanitize_csv_base_dir_recording(
+                {"base_dir_recording": str(foreign)},
+                is_csv=True,
+                project_dir=None,
+            )
+            self.assertNotIn("base_dir_recording", out)
+
+    def test_sanitize_csv_base_dir_drops_when_recordings_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            foreign = root / "elsewhere"
+            foreign.mkdir()
+            out = sanitize_csv_base_dir_recording(
+                {"base_dir_recording": str(foreign)},
+                is_csv=True,
+                project_dir=str(root),
+            )
+            self.assertNotIn("base_dir_recording", out)
 
     def test_csv_custom_output_dir_matches_orcai_naming(self) -> None:
         path = resolve_csv_batch_label_path(

@@ -42,7 +42,13 @@ export async function importProjectRecordingsJob(
 export async function deleteProjectRecordings(
   id: string,
   options: { filenames?: string[]; delete_all?: boolean },
-): Promise<{ deleted: string[]; count: number; skipped?: string[] }> {
+): Promise<{
+  deleted: string[];
+  count: number;
+  skipped?: string[];
+  removed_tables?: string[];
+  job?: JobRecord;
+}> {
   const res = await fetch(
     `${getSidecarBase()}/v1/projects/${id}/recordings/delete`,
     {
@@ -60,6 +66,8 @@ export async function deleteProjectRecordings(
     deleted: string[];
     count: number;
     skipped?: string[];
+    removed_tables?: string[];
+    job?: JobRecord;
   };
 }
 

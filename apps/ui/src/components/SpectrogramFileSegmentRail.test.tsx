@@ -157,6 +157,14 @@ describe("SpectrogramFileSegmentRail", () => {
     );
     expect(children[0]).toContain("analysis-segment-rail-studio-filemeta-muted");
     expect(children[1]).toContain("analysis-segment-rail-studio-labels");
+    const labelButtons = end?.querySelectorAll(
+      ".analysis-segment-rail-studio-label-btn",
+    );
+    expect(labelButtons?.[1]?.textContent?.trim()).toMatch(/^(Фильтр|Filtered)$/);
+    expect(
+      container.querySelector(".analysis-segment-rail-studio-sep")
+        ?.previousElementSibling,
+    ).toBe(container.querySelector(".analysis-segment-rail-studio-file"));
     expect(
       container.querySelector(".analysis-segment-rail-studio-fileframe-wrap")
         ?.nextElementSibling,
@@ -287,12 +295,14 @@ describe("SpectrogramFileSegmentRail", () => {
       ".analysis-segment-rail-studio-mode-btn",
     );
     expect(modeBtns?.length).toBe(2);
-    expect(modeBtns?.[0]?.getAttribute("aria-pressed")).toBe("false");
-    expect(modeBtns?.[1]?.getAttribute("aria-pressed")).toBe("true");
+    expect(modeBtns?.[0]?.textContent).toMatch(/Плеер|Player/);
+    expect(modeBtns?.[1]?.textContent).toMatch(/Классы|Classes/);
+    expect(modeBtns?.[0]?.getAttribute("aria-pressed")).toBe("true");
+    expect(modeBtns?.[1]?.getAttribute("aria-pressed")).toBe("false");
     act(() => {
       (modeBtns?.[0] as HTMLButtonElement).click();
     });
-    expect(onClasses).toHaveBeenCalledOnce();
+    expect(onClasses).not.toHaveBeenCalled();
     act(() => {
       (modeBtns?.[1] as HTMLButtonElement).click();
     });

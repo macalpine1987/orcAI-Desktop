@@ -14,6 +14,7 @@ import {
   mergeFileIntoQueue,
   persistPredictQueue,
   preserveExplicitPredictSelection,
+  preserveLivePredictFileState,
   queueFromNavigation,
   refreshQueueFromRecordings,
   resolveFilterPredictedPath,
@@ -757,6 +758,36 @@ describe("predict batch default selection", () => {
     expect(
       preserveExplicitPredictSelection(fetched, latest).selectedNames,
     ).toEqual(["a.wav", "b.wav"]);
+  });
+
+  it("preserveLivePredictFileState keeps a status that changed during refresh", () => {
+    const base = {
+      projectId: "p1",
+      projectDir: "/tmp",
+      files: [wav("a.wav", "pending"), wav("b.wav", "pending")],
+      activeFileName: "a.wav",
+      selectedNames: ["b.wav"],
+      batchSelectionExplicit: true,
+    };
+    const latest = {
+      ...base,
+      files: [
+        { ...wav("a.wav", "done"), labelPath: "/tmp/a_predicted.txt" },
+        wav("b.wav", "pending"),
+      ],
+    };
+    const kept = preserveLivePredictFileState(base, base, latest);
+    expect(kept.files[0]?.status).toBe("done");
+    expect(kept.files[0]?.labelPath).toBe("/tmp/a_predicted.txt");
+    expect(kept.files[1]?.status).toBe("pending");
+    expect(kept.selectedNames).toEqual(["b.wav"]);
+
+    const hinted = {
+      ...base,
+      files: [wav("a.wav", "done"), wav("b.wav", "pending")],
+    };
+    const fromHint = preserveLivePredictFileState(hinted, base, base);
+    expect(fromHint.files[0]?.status).toBe("done");
   });
 
   it("sanitize drops completed from non-explicit selection", () => {

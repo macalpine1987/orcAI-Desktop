@@ -135,6 +135,7 @@ export function PipelineParamsModal({ open, projectId, onClose, onSaved }: Props
               data={data}
               loading={loading}
               busy={busy}
+              actionsAtEnd
               onValidate={onValidate}
               onSave={onSave}
               onExport={onExport}

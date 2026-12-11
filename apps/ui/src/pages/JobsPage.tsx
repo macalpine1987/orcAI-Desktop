@@ -18,7 +18,8 @@ import { useLabJobOptional } from "../lab/LabJobContext";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { JobProgressBar } from "../components/JobProgressBar";
 import { PageHelpButton } from "../components/PageHelpButton";
-import { IconExport, IconTrash } from "../components/SpectrogramIcons";
+import { IconExport } from "../components/SpectrogramIcons";
+import { IconCross } from "../components/projects/ProjectsIcons";
 import {
   formatDuration,
   formatJobTime,
@@ -170,19 +171,25 @@ export function JobsPage() {
         )}
 
         <div className="jobs-toolbar">
-        <div className="jobs-toolbar-filters predict-tabs-m03" role="tablist" aria-label={t("nav.jobs")}>
-          {FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              role="tab"
-              className="predict-tab"
-              aria-selected={filter === f}
-              onClick={() => setFilter(f)}
-            >
-              {t(`jobs.filter.${f}`)}
-            </button>
-          ))}
+        <div className="jobs-toolbar-filters">
+          <div
+            className="jobs-filter-capsule predict-tabs-m03"
+            role="tablist"
+            aria-label={t("nav.jobs")}
+          >
+            {FILTERS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                className="predict-tab"
+                aria-selected={filter === f}
+                onClick={() => setFilter(f)}
+              >
+                {t(`jobs.filter.${f}`)}
+              </button>
+            ))}
+          </div>
           {filter === "errors" && failedJobs.length > 0 && (
             <span className="jobs-errors-hint">
               {t("jobs.errorsCount", { count: failedJobs.length })}
@@ -197,7 +204,7 @@ export function JobsPage() {
             className="predict-results-page-btn predict-results-page-btn--filled"
           >
             <span className="predict-results-page-btn__icon" aria-hidden>
-              <IconTrash />
+              <IconCross />
             </span>
             {t("jobs.clear")}
           </button>
@@ -222,25 +229,25 @@ export function JobsPage() {
           if (!clearBusy) setConfirmClear(false);
         }}
       >
-        <p className="mb-4 text-sm text-foreground-muted">
+        <p className="text-sm text-foreground-muted">
           {t("jobs.clearConfirmBody")}
         </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void onConfirmClear()}
-            disabled={clearBusy}
-            className="rounded bg-red-600 px-3 py-2 text-sm text-white disabled:opacity-40"
-          >
-            {t("jobs.clearConfirmAction")}
-          </button>
+        <div className="modal-dialog-actions">
           <button
             type="button"
             onClick={() => setConfirmClear(false)}
             disabled={clearBusy}
-            className="mat-btn px-3 py-2 text-sm underline disabled:opacity-40"
+            className="ps-btn"
           >
             {t("jobs.clearConfirmCancel")}
+          </button>
+          <button
+            type="button"
+            onClick={() => void onConfirmClear()}
+            disabled={clearBusy}
+            className="ps-btn ps-btn-danger"
+          >
+            {t("jobs.clearConfirmAction")}
           </button>
         </div>
       </ConfirmDialog>

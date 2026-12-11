@@ -224,11 +224,6 @@ function pickAnnotationFilesViaBrowserInput(): Promise<string[]> {
   });
 }
 
-/** @deprecated Use pickAudioFiles */
-export async function pickWavFiles(): Promise<string[]> {
-  return pickAudioFiles();
-}
-
 function pathToRecordingPick(path: string): RecordingPick {
   const lower = path.toLowerCase();
   const kind: RecordingPickKind = lower.endsWith(".csv") ? "csv" : "wav";

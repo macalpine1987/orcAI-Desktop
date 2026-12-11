@@ -24,6 +24,7 @@ import {
 } from "../lib/projectErrors";
 import {
   applyActiveProject,
+  rememberActiveProjectInitialized,
   clearActiveProjectIf,
   reconcileWorkspaceWithProjects,
 } from "../workspace/project";
@@ -59,6 +60,32 @@ export function getProjectStudioSnapshot(
   id: string,
 ): ProjectStudioSnapshot | undefined {
   return projectStudioById.get(id);
+}
+
+/**
+ * A project GET that finishes after the user opened another project must not
+ * paint the old studio or make that old project active again.
+ */
+export function loadedProjectStillCurrent(
+  loadedId: string,
+  selectedId: string | null,
+  activeProjectId: string | null,
+): boolean {
+  if (selectedId !== loadedId) return false;
+  if (activeProjectId && activeProjectId !== loadedId) return false;
+  return true;
+}
+
+/** Bumps when a newer detail write should discard an in-flight GET. */
+const detailFetchGen = new Map<string, number>();
+
+/**
+ * Remember a detail the user just set, and drop any project GET that started earlier.
+ * A reload that began before the click must not paint the previous auto-sync flag.
+ */
+export function holdProjectDetail(id: string, project: ProjectRecord): void {
+  detailFetchGen.set(id, (detailFetchGen.get(id) ?? 0) + 1);
+  rememberProjectStudio(id, { detail: project });
 }
 
 export function rememberProjectStudio(
@@ -130,11 +157,19 @@ export function useProjectStudioLoaders({
   }, []);
 
   const loadDetail = useCallback(async (id: string) => {
+    const gen = (detailFetchGen.get(id) ?? 0) + 1;
+    detailFetchGen.set(id, gen);
     const project = await fetchProject(id);
-    if (selectedIdRef.current !== id) return project;
+    if (detailFetchGen.get(id) !== gen) return project;
+    const activeId = loadWorkspace().activeProjectId;
+    if (!loadedProjectStillCurrent(id, selectedIdRef.current, activeId)) {
+      return project;
+    }
     setDetail(project);
     rememberProjectStudio(id, { detail: project });
-    if (loadWorkspace().activeProjectId !== project.id) {
+    if (activeId === project.id) {
+      rememberActiveProjectInitialized(project.initialized);
+    } else if (!activeId) {
       applyActiveProject(project);
     }
     return project;

@@ -9,15 +9,18 @@ function read(...parts: string[]): string {
   return readFileSync(join(repo, ...parts), "utf8");
 }
 
-describe("runtime contract gate · docs/RUNTIME_CONTRACT.md", () => {
-  it("documents manual start, hide-on-close, and quit stop", () => {
-    const doc = read("docs/RUNTIME_CONTRACT.md");
-    expect(doc).toContain("startAll");
-    expect(doc).toContain("Hide");
-    expect(doc).toContain("RunEvent::Exit");
-    expect(doc).toContain("runtimeBase");
-    expect(doc).toContain("engineReady");
-    expect(doc).not.toContain("Full quit on the red traffic-light required");
+describe("runtime contract gate · code", () => {
+  it("keeps manual start, hide-on-close, and quit stop in code", () => {
+    const life = read("apps/ui/src/sidecar/useRuntimeLifecycle.ts");
+    const close = read("apps/ui/src/sidecar/useMainShellClosePolicy.ts");
+    const lib = read("src-tauri/src/lib.rs");
+    const api = read("apps/ui/src/api/sidecar.ts");
+    expect(life).toContain("const startAll = useCallback");
+    expect(close).toContain('closePolicy === "hide"');
+    expect(lib).toContain("RunEvent::Exit");
+    expect(api).toContain("hasRuntimeSidecarBase");
+    expect(life).not.toContain("docs/RUNTIME_CONTRACT.md");
+    expect(lib).not.toContain("Full quit on the red traffic-light required");
   });
 
   it("macOS hide-on-close is fixed in Rust for main only", () => {
@@ -42,7 +45,6 @@ describe("runtime contract gate · docs/RUNTIME_CONTRACT.md", () => {
     expect(life).toContain("const startAll = useCallback");
     expect(life).toContain('closePolicy === "hide"');
     expect(life).toContain("getCurrentWindow().hide()");
-    expect(life).toContain("docs/RUNTIME_CONTRACT.md");
     expect(health).toContain("BOOT_POLL_MS = 750");
     expect(ctx).toContain("setInterval(() => setTick((t) => t + 1), 500)");
 

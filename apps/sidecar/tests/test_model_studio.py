@@ -41,6 +41,8 @@ class ModelStudioTests(unittest.TestCase):
         spectro: dict | None = None,
         with_test: bool = True,
         val_mba: list[float] | None = None,
+        monitor: str | None = None,
+        history: dict | None = None,
     ) -> Path:
         model_dir = root / "models" / name
         model_dir.mkdir(parents=True)
@@ -59,6 +61,8 @@ class ModelStudioTests(unittest.TestCase):
             "architecture": "ResNetLSTM",
             "model": {"batch_size": 32},
         }
+        if monitor:
+            param["model"]["monitor"] = monitor
         (model_dir / "orcai_parameter.json").write_text(
             json.dumps(param), encoding="utf-8"
         )
@@ -67,7 +71,11 @@ class ModelStudioTests(unittest.TestCase):
             json.dumps({"input": [None, 64, 64], "output": [None, 64, len(calls)]}),
             encoding="utf-8",
         )
-        if val_mba is not None:
+        if history is not None:
+            (model_dir / "training_history.json").write_text(
+                json.dumps(history), encoding="utf-8"
+            )
+        elif val_mba is not None:
             (model_dir / "training_history.json").write_text(
                 json.dumps(
                     {
@@ -143,6 +151,8 @@ class ModelStudioTests(unittest.TestCase):
             self.assertEqual(len(trained), 1)
             self.assertEqual(trained[0]["class_count"], 2)
             self.assertAlmostEqual(trained[0]["val_mba"], 0.81)
+            self.assertEqual(trained[0]["monitor"], "val_MBA")
+            self.assertAlmostEqual(trained[0]["monitor_value"], 0.81)
             self.assertTrue(trained[0]["has_test"])
             self.assertGreater(trained[0]["size_bytes"], 0)
 
@@ -150,6 +160,8 @@ class ModelStudioTests(unittest.TestCase):
             self.assertEqual(detail["kind"], "trained")
             self.assertIsNotNone(detail["test"])
             self.assertAlmostEqual(detail["test"]["mba"], 0.82)
+            self.assertEqual(detail["monitor"], "val_MBA")
+            self.assertAlmostEqual(detail["monitor_value"], 0.81)
             self.assertEqual(len(detail["test"]["classes"]), 2)
             self.assertTrue(detail["compatibility"]["ok"])
             self.assertIn("snippets", detail)
@@ -159,6 +171,49 @@ class ModelStudioTests(unittest.TestCase):
             self.assertIn("fjord.keras", names)
             self.assertIn("orcai_parameter.json", names)
             self.assertIn("test/", names)
+
+    def test_monitor_metric_follows_parameter(self) -> None:
+        from orcai_desktop_sidecar.model_studio import list_models_studio
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_model(
+                root,
+                "loss-watch",
+                calls=["WHISTLE"],
+                monitor="val_loss",
+                history={
+                    "val_MBA": [0.2, 0.9],
+                    "val_loss": [1.2, 0.4, 0.8],
+                },
+            )
+            self._write_model(
+                root,
+                "folded",
+                calls=["WHISTLE"],
+                monitor="VAL_LOSS",
+                history={"val_loss": [0.7, 0.3]},
+            )
+            self._write_model(
+                root,
+                "missing-series",
+                calls=["WHISTLE"],
+                monitor="val_custom",
+                val_mba=[0.4, 0.6],
+            )
+            rows = {
+                r["name"]: r
+                for r in list_models_studio(root)
+                if r["kind"] == "trained"
+            }
+            self.assertEqual(rows["loss-watch"]["monitor"], "val_loss")
+            self.assertAlmostEqual(rows["loss-watch"]["monitor_value"], 0.4)
+            self.assertAlmostEqual(rows["loss-watch"]["val_mba"], 0.9)
+            self.assertEqual(rows["folded"]["monitor"], "val_loss")
+            self.assertAlmostEqual(rows["folded"]["monitor_value"], 0.3)
+            self.assertEqual(rows["missing-series"]["monitor"], "val_custom")
+            self.assertIsNone(rows["missing-series"]["monitor_value"])
+            self.assertAlmostEqual(rows["missing-series"]["val_mba"], 0.6)
 
     def test_compatibility_blocks_spectro_and_extra_class(self) -> None:
         from orcai_desktop_sidecar.model_studio import compare_compatibility
@@ -201,6 +256,53 @@ class ModelStudioTests(unittest.TestCase):
             codes = {i["code"] for i in result["issues"]}
             self.assertIn("spectrogram_mismatch", codes)
             self.assertIn("class_not_in_model", codes)
+
+    def test_parameter_without_name_keeps_the_rest_of_the_catalog(self) -> None:
+        from orcai_desktop_sidecar.model_studio import (
+            import_model_directory,
+            list_models_studio,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "proj"
+            root.mkdir()
+            self._write_model(root, "good", calls=["SS"], with_test=False)
+            nameless = root / "models" / "nameless"
+            nameless.mkdir()
+            (nameless / "orcai_parameter.json").write_text(
+                json.dumps({"calls": ["WHISTLE"]}),
+                encoding="utf-8",
+            )
+            (nameless / "nameless.keras").write_bytes(b"fake-weights")
+            broken = root / "models" / "broken"
+            broken.mkdir()
+            (broken / "orcai_parameter.json").write_text("{", encoding="utf-8")
+            (broken / "broken.keras").write_bytes(b"fake-weights")
+            blank = root / "models" / "blank-name"
+            blank.mkdir()
+            (blank / "orcai_parameter.json").write_text(
+                json.dumps({"name": "  ", "calls": ["BR"]}),
+                encoding="utf-8",
+            )
+            (blank / "blank-name.keras").write_bytes(b"fake-weights")
+
+            rows = {
+                r["name"]: r
+                for r in list_models_studio(root)
+                if r["kind"] == "trained"
+            }
+            self.assertIn("good", rows)
+            self.assertEqual(rows["nameless"]["calls"], ["WHISTLE"])
+            self.assertIn("broken", rows)
+            self.assertEqual(rows["blank-name"]["calls"], ["BR"])
+
+            dest = Path(tmp) / "dest"
+            dest.mkdir()
+            out = import_model_directory(nameless, dest)
+            self.assertEqual(out["model"]["name"], "nameless")
+            self.assertTrue(
+                (dest / "models" / "nameless" / "orcai_parameter.json").is_file()
+            )
 
     def test_import_model_directory(self) -> None:
         from orcai_desktop_sidecar.model_studio import import_model_directory

@@ -1,4 +1,4 @@
-/** · attribution, CC BY-SA 4.0, bundled orcAI 3.0.4. */
+/** · attribution, CC BY-SA 4.0, bundled orcAI 3.0.5. */
 
 export const CC_BY_SA_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
 
@@ -12,7 +12,7 @@ export const DESKTOP_EMAIL_HREF = `mailto:${DESKTOP_EMAIL}`;
 
 export const DESKTOP_COPYRIGHT = "Copyright © 2026 Vadim Romanov";
 
-export const ORCAI_ENGINE_VERSION = "3.0.4";
+export const ORCAI_ENGINE_VERSION = "3.0.5";
 
 export const ORCAI_DOI = "https://doi.org/10.1111/mms.70083";
 

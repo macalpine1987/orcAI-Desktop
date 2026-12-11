@@ -29,6 +29,10 @@ function nonNegative(value: number): number {
   return Number.isFinite(value) ? Math.max(0, value) : 0;
 }
 
+function capCount(count: number, total: number): number {
+  return total > 0 ? Math.min(count, total) : count;
+}
+
 /** Files on disk. Table rows are not WAV files. */
 function homeWavCount(summary: ProjectSummary): number {
   return nonNegative(summary.readiness_lines.recordings.wav_count);
@@ -49,13 +53,14 @@ export function readinessLineDetail(
       if (typeof line.paired_files === "number") {
         const total = wav > 0 ? wav : nonNegative(line.total);
         return t("home.readinessDetail.annotations", {
-          annotated: nonNegative(line.paired_files),
+          annotated: capCount(nonNegative(line.paired_files), total),
           total,
         });
       }
+      const tableTotal = nonNegative(line.total);
       return t("home.readinessDetail.annotations", {
-        annotated: nonNegative(line.annotated),
-        total: nonNegative(line.total),
+        annotated: capCount(nonNegative(line.annotated), tableTotal),
+        total: tableTotal,
       });
     }
     case "predict":

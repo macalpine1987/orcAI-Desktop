@@ -1,12 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHelpButton } from "../components/PageHelpButton";
 import { classColorsEditable } from "../lib/classColors";
-import {
-  estimateTrain,
-  hpsFileNameForModel,
-  sanitizeWizardDataPaths,
-  wizardPathAbsolute,
-} from "./defaults";
+import { estimateTrain, hpsFileNameForModel, wizardPathAbsolute } from "./defaults";
 import { estimateFromSnippetCount } from "./snippetCalc";
 import { finetuneBaseSharesExamples } from "./finetune";
 import { FinetuneDataStep } from "./FinetuneDataStep";
@@ -22,10 +18,17 @@ import { TrainWizardSpectroStep } from "./TrainWizardSpectroStep";
 import { TrainWizardHpsModal } from "./TrainWizardHpsModal";
 import { TrainWizardParamsJsonModal } from "./TrainWizardParamsJsonModal";
 import { TrainWizardSnippetCalcModal } from "./TrainWizardSnippetCalcModal";
-import { TrainWizardSynonymsModal } from "./TrainWizardSynonymsModal";
+import { selectedClassesMissingSynonym } from "./equivalences";
+import { TrainWizardMissingSynonymsDialog } from "./TrainWizardMissingSynonymsDialog";
 import { WIZARD_STEP_IDS, type TrainScenario } from "./types";
 import { useTrainWizardDraft } from "./useTrainWizardDraft";
 import { wizardErrorMessage } from "./wizardHelpers";
+import { useSaveNotice } from "../ui/saveNotice";
+import {
+  WizardFieldErrorsProvider,
+  missingParameterMessage,
+  useWizardFieldErrorState,
+} from "./wizardFieldErrors";
 
 type Props = {
   onClose: (result?: {
@@ -46,12 +49,14 @@ export function TrainWizard({
   initialScenario,
   initialBaseModel = null,
 }: Props) {
+  const [missingSynonymIds, setMissingSynonymIds] = useState<string[] | null>(null);
+  const fields = useWizardFieldErrorState();
+  const { notifyHeaderError, dismissHeaderError, headerError } = useSaveNotice();
+  const postedRef = useRef<string | null>(null);
+  const stepRef = useRef<string | null>(null);
   const w = useTrainWizardDraft({ onClose, initialScenario, initialBaseModel });
   const {
     t,
-    notifySaved,
-    computeDevice,
-    capabilities,
     classColorOverrides,
     setClassColor,
     projectId,
@@ -68,8 +73,6 @@ export function TrainWizard({
     colorPickerFor,
     setColorPickerFor,
     modelDirTaken,
-    synonymsOpen,
-    setSynonymsOpen,
     hpsOpen,
     setHpsOpen,
     paramsJsonOpen,
@@ -77,6 +80,7 @@ export function TrainWizard({
     snippetCalcOpen,
     setSnippetCalcOpen,
     snippetInventory,
+    trainSnippets,
     catalogModels,
     annotationExampleIds,
     finetuneApplyStatus,
@@ -92,13 +96,14 @@ export function TrainWizard({
     disabledClasses,
     planFull,
     planEtaTotalMin,
-    rareClass,
     paramsOk,
     cmdPreview,
     cliCopied,
     onCopyCli,
     go,
+    notifySaved,
     synonymRuleCount,
+    equivalencesFileExists,
     persistEquivalences,
     synonymsByClass,
     commitClassSynonyms,
@@ -112,6 +117,28 @@ export function TrainWizard({
     launch,
     browsePath,
   } = w;
+
+  useEffect(() => {
+    if (stepRef.current === null) {
+      stepRef.current = draft.step;
+      return;
+    }
+    if (stepRef.current === draft.step) return;
+    stepRef.current = draft.step;
+    fields.setShowErrors(false);
+    if (postedRef.current && headerError === postedRef.current) dismissHeaderError();
+    postedRef.current = null;
+  }, [dismissHeaderError, draft.step, fields, headerError]);
+
+  useEffect(() => {
+    if (!fields.showErrors) return;
+    const prefix =
+      draft.step === "spectro" ? "spectro." : draft.step === "model" ? "model." : "";
+    if (!prefix || fields.api.labels(prefix).length > 0) return;
+    if (postedRef.current && headerError === postedRef.current) dismissHeaderError();
+    postedRef.current = null;
+    fields.setShowErrors(false);
+  }, [dismissHeaderError, draft.step, fields, headerError]);
 
   if (!projectId) {
     return (
@@ -134,11 +161,25 @@ export function TrainWizard({
   const skippedRec = Math.max(0, totalRec - annotated);
   const est =
     snippetInventory == null ? null : estimateFromSnippetCount(snippetInventory);
-  const trainEst = estimateTrain(draft.model);
+  const trainEst = estimateTrain(draft.model, trainSnippets);
   const colorsEditable = classColorsEditable(draft.scenario);
 
+  const continueFromData = () => {
+    setMissingSynonymIds(null);
+    void (async () => {
+      try {
+        await persistEquivalences();
+        if (projectDir) notifySaved(t("wizard.synonymsSaved"));
+        go(WIZARD_STEP_IDS[idx + 1]!);
+      } catch (err) {
+        const msg = wizardErrorMessage(err, t);
+        if (msg) setError(msg);
+      }
+    })();
+  };
 
   return (
+    <WizardFieldErrorsProvider value={fields.api}>
     <div className="tw-page">
       <div className="studio-panel tw-work-panel">
         <div className="tw-header">
@@ -226,19 +267,6 @@ export function TrainWizard({
                   }));
                 }}
                 onBrowseTable={() => void browsePath("recordingTableRel")}
-                onTableChange={(value) =>
-                  setDraft((d) => ({
-                    ...d,
-                    ...sanitizeWizardDataPaths(
-                      {
-                        recordingTableRel: value,
-                        annotationsRel: d.annotationsRel,
-                        equivalencesRel: d.equivalencesRel,
-                      },
-                      projectDir,
-                    ),
-                  }))
-                }
               />
             ) : null}
 
@@ -253,6 +281,7 @@ export function TrainWizard({
                 selectedCalls={selectedCalls}
                 disabledClasses={disabledClasses}
                 synonymRuleCount={synonymRuleCount}
+                equivalencesFileExists={equivalencesFileExists}
                 synonymsByClass={synonymsByClass}
                 classColorOverrides={classColorOverrides}
                 colorsEditable={colorsEditable}
@@ -261,7 +290,6 @@ export function TrainWizard({
                 setClassColor={setClassColor}
                 commitClassSynonyms={commitClassSynonyms}
                 browsePath={browsePath}
-                onOpenSynonyms={() => setSynonymsOpen(true)}
               />
             ) : null}
 
@@ -282,8 +310,7 @@ export function TrainWizard({
                 inheritedLocked={inheritedLocked}
                 projectId={projectId}
                 trainEst={trainEst}
-                computeDevice={computeDevice}
-                capabilities={capabilities}
+                trainSnippets={trainSnippets}
                 onOpenSnippetCalc={() => setSnippetCalcOpen(true)}
               />
             ) : null}
@@ -296,7 +323,6 @@ export function TrainWizard({
                 pipeline={pipeline}
                 selectedCalls={selectedCalls}
                 annotated={annotated}
-                rareClass={rareClass}
                 paramsOk={paramsOk}
                 planFull={planFull}
                 planEtaTotalMin={planEtaTotalMin}
@@ -317,7 +343,9 @@ export function TrainWizard({
           nextBlockedReason={nextBlockedReason}
           canLaunch={canLaunch}
           busy={busy}
-          canNext={canNext()}
+          canNext={
+            draft.step === "spectro" || draft.step === "model" ? true : canNext()
+          }
           cmdPreview={cmdPreview}
           cliCopied={cliCopied}
           onCopyCli={() => void onCopyCli()}
@@ -327,42 +355,57 @@ export function TrainWizard({
           onOpenParamsJson={() => setParamsJsonOpen(true)}
           onLaunch={(prepOnly) => void launch(prepOnly)}
           onNext={() => {
+            if (draft.step === "spectro" || draft.step === "model") {
+              const missing = missingParameterMessage(
+                fields.api.labels(draft.step === "spectro" ? "spectro." : "model."),
+                t,
+              );
+              if (missing) {
+                postedRef.current = missing;
+                fields.setShowErrors(true);
+                notifyHeaderError(missing);
+                return;
+              }
+              if (!canNext()) {
+                const msg =
+                  nextBlockedReason ??
+                  t(
+                    draft.step === "spectro"
+                      ? "wizard.splitMustBeOne"
+                      : "wizard.modelNumbersInvalid",
+                  );
+                postedRef.current = msg;
+                notifyHeaderError(msg);
+                return;
+              }
+              if (postedRef.current && headerError === postedRef.current) {
+                dismissHeaderError();
+              }
+              postedRef.current = null;
+              fields.setShowErrors(false);
+            }
             if (draft.step === "data") {
-              void (async () => {
-                try {
-                  await persistEquivalences();
-                  go(WIZARD_STEP_IDS[idx + 1]!);
-                } catch (err) {
-                  const msg = wizardErrorMessage(err, t);
-                  if (msg) setError(msg);
-                }
-              })();
+              const missing = inheritedLocked
+                ? []
+                : selectedClassesMissingSynonym(draft.classes, draft.equivalencesMap);
+              if (missing.length > 0) {
+                setMissingSynonymIds(missing);
+                return;
+              }
+              continueFromData();
               return;
             }
             go(WIZARD_STEP_IDS[idx + 1]!);
           }}
         />
       </div>
-      <TrainWizardSynonymsModal
-        open={synonymsOpen}
-        classes={draft.classes}
-        equivalencesMap={draft.equivalencesMap}
-        classColorOverrides={classColorOverrides}
-        fileRel={draft.equivalencesRel}
-        onClose={() => setSynonymsOpen(false)}
-        onSave={(map) => {
-          void (async () => {
-            try {
-              await persistEquivalences(map);
-              setSynonymsOpen(false);
-              notifySaved(t("wizard.synonymsSaved"));
-            } catch (err) {
-              const msg = wizardErrorMessage(err, t);
-              if (msg) setError(msg);
-            }
-          })();
-        }}
-      />
+      {missingSynonymIds ? (
+        <TrainWizardMissingSynonymsDialog
+          classIds={missingSynonymIds}
+          onCancel={() => setMissingSynonymIds(null)}
+          onContinue={continueFromData}
+        />
+      ) : null}
       <TrainWizardHpsModal
         open={hpsOpen}
         hps={draft.hps}
@@ -403,5 +446,6 @@ export function TrainWizard({
         onReveal={revealParamsJson}
       />
     </div>
+    </WizardFieldErrorsProvider>
   );
 }
